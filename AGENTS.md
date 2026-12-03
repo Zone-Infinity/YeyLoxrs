@@ -14,8 +14,8 @@ reference implementation in `munificent/craftinginterpreters` (`java/com/craftin
 ```sh
 cargo build
 cargo run -- <tokenize|parse|evaluate|run> <file.lox>
-cargo fmt --all
-cargo clippy --all-targets        # no new warnings in code you touch
+cargo fmt --all                   # `cargo fmt --all -- --check` must pass
+cargo clippy --all-targets        # must be clean: CI runs it with -D warnings
 cargo test
 ./scripts/test-samples.sh        # end-to-end; must stay green
 ```

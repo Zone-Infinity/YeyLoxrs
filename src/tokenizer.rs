@@ -63,6 +63,8 @@ pub enum Token {
     Super,
 
     // End of file
+    // `EOF` is the book's token name (Crafting Interpreters), so it keeps its spelling.
+    #[allow(clippy::upper_case_acronyms)]
     EOF,
 }
 
@@ -375,7 +377,7 @@ impl<'a> Scanner<'a> {
 
     fn read_string(&mut self) -> Result<String, String> {
         let mut buf = String::new();
-        while let Some(c) = self.chars.next() {
+        for c in self.chars.by_ref() {
             if c == '"' {
                 return Ok(buf);
             }
@@ -390,7 +392,7 @@ impl<'a> Scanner<'a> {
     /// Read a block comment `/* ... */`. Tracks newlines. Returns Err on unterminated.
     fn read_block_comment(&mut self) -> Result<(), String> {
         let mut prev = '\0';
-        while let Some(c) = self.chars.next() {
+        for c in self.chars.by_ref() {
             if prev == '*' && c == '/' {
                 return Ok(());
             }

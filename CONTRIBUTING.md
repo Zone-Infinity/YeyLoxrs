@@ -35,11 +35,12 @@ Rust 1.91+ is required (`rust-version` in `Cargo.toml`).
 
 ## Before you open a PR
 
-Run all of these locally (CI currently runs `cargo build`, `cargo test` and the sample harness):
+Run all of these locally (CI runs all five: `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`,
+`cargo build`, `cargo test` and the sample harness):
 
 ```sh
-cargo fmt --all
-cargo clippy --all-targets        # no new warnings in code you touch
+cargo fmt --all                   # then `cargo fmt --all -- --check` must pass
+cargo clippy --all-targets        # must be clean: CI fails on any warning
 cargo test
 ./scripts/test-samples.sh
 ```

@@ -376,7 +376,7 @@ impl fmt::Display for Expr {
                 write!(
                     f,
                     "(call {} ({}))",
-                    callee.to_string(),
+                    callee,
                     arguments
                         .iter()
                         .map(|it| it.to_string())

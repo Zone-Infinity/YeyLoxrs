@@ -47,6 +47,8 @@ enum TokenKind {
     Class,
     This,
     Super,
+    // `EOF` is the book's token name (Crafting Interpreters), so it keeps its spelling.
+    #[allow(clippy::upper_case_acronyms)]
     EOF,
     TestNumber,
 }

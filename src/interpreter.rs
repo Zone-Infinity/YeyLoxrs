@@ -192,9 +192,9 @@ impl Interpreter {
             } => {
                 let cond = self.evaluate(condition)?;
                 if Self::is_truthy(&cond) {
-                    self.execute(&then_branch)
+                    self.execute(then_branch)
                 } else if let Some(else_b) = else_branch {
-                    self.execute(&else_b)
+                    self.execute(else_b)
                 } else {
                     Ok(())
                 }
@@ -203,7 +203,7 @@ impl Interpreter {
             Stmt::While { condition, body } => {
                 let mut cond = self.evaluate(condition)?;
                 while Self::is_truthy(&cond) {
-                    match self.execute(&body) {
+                    match self.execute(body) {
                         Ok(()) => {}
                         Err(RuntimeError::Return(val)) => return Err(RuntimeError::Return(val)),
                         Err(e) => return Err(e),
@@ -518,7 +518,7 @@ impl Interpreter {
                     LiteralValue::Instance(inst_rc) => {
                         if let Some(v) = inst_rc.get(property) {
                             Ok(v)
-                        } else if let Some(method) = inst_rc.class.find_method(&property) {
+                        } else if let Some(method) = inst_rc.class.find_method(property) {
                             Ok(LiteralValue::Callable(method.bind(Rc::clone(&inst_rc))))
                         } else {
                             Err(RuntimeError::generic(format!(
@@ -551,10 +551,7 @@ impl Interpreter {
 
             Expr::Super { method } => {
                 let super_class_rc =
-                    match match self.env.borrow().get("super") {
-                        Ok(v) => v,
-                        Err(e) => return Err(e),
-                    } {
+                    match self.env.borrow().get("super")? {
                         LiteralValue::Class(rc) => rc,
                         _ => return Err(RuntimeError::generic(
                             "`super` must refer to a class (store classes as LiteralValue::Class).",
@@ -569,7 +566,7 @@ impl Interpreter {
                 };
 
                 // Find the method on the superclass (walks super chain)
-                if let Some(method_fn) = super_class_rc.find_method(&method) {
+                if let Some(method_fn) = super_class_rc.find_method(method) {
                     // Bind the method to the *current* receiver and return it.
                     Ok(LiteralValue::Callable(
                         method_fn.bind(Rc::clone(&receiver_rc)),
