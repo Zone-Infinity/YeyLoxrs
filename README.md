@@ -1,141 +1,72 @@
-# YeyLoxrs (Rust Lox Interpreter)
-
-_A full interpreter for the Lox programming language — this is my submission for the CodeCrafters “Build Your Own
-Interpreter” challenge._
+# YeyLoxrs
 
 ```
-     )              (                         
-  ( /(              )\ )                      
-  )\())   (   (    (()/(          )  (        
- ((_)\   ))\  )\ )  /(_))  (   ( /(  )(   (   
-__ ((_) /((_)(()/( (_))    )\  )\())(()\  )\  
-\ \ / /(_))   )(_))| |    ((_)((_)\  ((_)((_) 
- \ V / / -_) | || || |__ / _ \\ \ / | '_|(_-< 
-  |_|  \___|  \_, ||____|\___//_\_\ |_|  /__/ 
-              |__/                            
+     )              (
+  ( /(              )\ )
+  )\())   (   (    (()/(          )  (
+ ((_)\   ))\  )\ )  /(_))  (   ( /(  )(   (
+__ ((_) /((_)(()/( (_))    )\  )\())(()\  )\
+\ \ / /(_))   )(_))| |    ((_)((_)\  ((_)((_)
+ \ V / / -_) | || || |__ / _ \\ \ / | '_|(_-<
+  |_|  \___|  \_, ||____|\___//_\_\ |_|  /__/
+              |__/
 ```
 
-A idiomatic Rust implementation of **Lox** from Robert Nystrom’s legendary book **Crafting Interpreters**, extended and sharpened through the CodeCrafters challenge.
+[![Rust CI](https://github.com/Zone-Infinity/YeyLoxrs/actions/workflows/rust.yml/badge.svg)](https://github.com/Zone-Infinity/YeyLoxrs/actions/workflows/rust.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+A tree-walking interpreter for **Lox**, written in Rust, following Part II (*A Tree-Walk Interpreter*, chapters 4–13) of
+Robert Nystrom's [**Crafting Interpreters**](https://craftinginterpreters.com/).
+
+The goal is to be **faithful to the book's semantics** (the jlox reference implementation) while writing idiomatic Rust.
+Where the implementation currently differs from the book, it is tracked as an issue with the
+[`book-conformance`](https://github.com/Zone-Infinity/YeyLoxrs/issues?q=label%3Abook-conformance) label.
+
+> **Status:** the full language runs (classes, inheritance, closures), but several parts still need work, notably the
+> resolver, error reporting (no line numbers yet), and the CLI. See the [open issues](https://github.com/Zone-Infinity/YeyLoxrs/issues),
+> and contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-## 🚀 Badges
+## Quick start
 
-![Rust CI](https://github.com/Zone-Infinity/YeyLoxrs/actions/workflows/rust.yml/badge.svg)
-![Interpreter](https://img.shields.io/badge/project-interpreter-blueviolet)
-![Status](https://img.shields.io/badge/build-passing-brightgreen)
+Requires Rust **1.91+** (see `rust-version` in `Cargo.toml`).
 
----
+```sh
+git clone https://github.com/Zone-Infinity/YeyLoxrs.git
+cd YeyLoxrs
+cargo build
 
-## 🧠 About This Project
-
-This repository is my solution to the **CodeCrafters — Build Your Own Interpreter** challenge.  
-The challenge mirrors the journey in the book **Crafting Interpreters** and requires building Lox step-by-step:
-
-- Tokenizer
-- Parser (expressions + statements)
-- AST
-- Resolver (lexical scoping)
-- Tree-walk Interpreter
-- Classes, inheritance, `this`, `super`
-- Closures, callables, bound methods
-- Native functions (clock)
-- Proper error handling & exit codes
-
-This project became a (_not so_) complete, working interpreter for the Lox language.
-
----
-
-## 📘 The Book: Crafting Interpreters
-
-This interpreter follows the structure of [**Crafting Interpreters**](https://craftinginterpreters.com/) by Robert Nystrom:
-
-Before coding, the challenge recommends reading:
-
-- Chapter 1 - Introduction
-- Chapter 2 - A Map of the Territory
-- Chapter 3 - The Lox Language
-
-The implementation begins at **Chapter 4 - Scanning**.
-
----
-
-# 🏗️ Features Implemented
-
-### ✔ Lox language support
-
-- Variables, scopes
-- Functions & closures
-- Classes, objects, methods
-- Inheritance & `super`
-- `this` binding
-- Logical ops, arithmetic, comparisons
-- While, for-desugaring, if
-- Return statements
-- Error handling
-
-### ✔ Complete Resolver (static binding)
-
-Lox requires static resolution of variable references *before* interpretation.  
-The resolver tracks:
-`expr_id: lexical distance (# of scopes outward)`
-
-This ensures:
-
-- Closures capture the right variable
-- Late declarations don’t break earlier closures
-- `this` / `super` are used only in valid contexts
-- Shadowing works correctly
-- Runtime avoids dynamic scope lookup bugs
-
-### ✔ Native functions
-
-Example:
-
-```lox
-print clock();
+cargo run -- run samples/print-modify.lox
 ```
 
-### ✔ Clean CLI
+## Usage
 
 ```
-tokenize   # print tokens
-parse      # print AST
-evaluate   # print value of single expression
-run        # run full program
+yeyloxrs <command> <file>
 ```
 
----
+| Command    | What it does                                     | Book chapter |
+|------------|--------------------------------------------------|--------------|
+| `tokenize` | Print the token stream                           | 4            |
+| `parse`    | Parse a **single expression** and print its AST  | 5–6          |
+| `evaluate` | Parse and evaluate a **single expression**       | 7            |
+| `run`      | Run a full program (scan → parse → resolve → interpret) | 8–13  |
 
-# 📁 Project Structure
+There is no REPL yet (the book's `runPrompt`). See the issues.
 
-```
-src/
-  ast.rs            # AST + runtime structures (Expr, Stmt, LiteralValue, classes, functions)
-  tokenizer.rs      # Scanner / lexer
-  parser.rs         # Pratt parser (expressions) + statement parser
-  resolver.rs       # Lexical scope resolver (expr_id → distance)
-  interpreter.rs    # Tree-walk interpreter + environments
-  natives.rs        # Native functions (clock, etc.)
-  value.rs          # Helpers for LiteralValue (truthiness, debug helpers)
-  error.rs          # Error structs, utilities, exit-code helpers
-  debug_guard.rs    # Debug-only utilities + debug! macro
-  main.rs           # CLI entrypoint: tokenize / parse / evaluate / run
+### Exit codes
 
-samples/
-  *.lox             # Example Lox programs used for testing
+| Code | Meaning                                   |
+|------|-------------------------------------------|
+| 0    | Success                                   |
+| 65   | Compile error (scan / parse / resolve)    |
+| 70   | Runtime error                             |
+| 127  | Bad usage, unknown command, unreadable file |
 
-scripts/
-  test-samples.sh   # Test harness for running all sample programs
+65 and 70 match the book (`sysexits.h`). The book uses 64 for usage errors; see the issues.
 
-.github/
-  workflows/
-    ci.yml          # GitHub Actions: build + test automation
-```
-
----
-
-# ✨ Example (from samples/print-modify.lox)
+## Example
 
 ```lox
 var a = 46;
@@ -150,9 +81,8 @@ a = 65;
 printAndModify();
 ```
 
-Output:
-
 ```
+$ cargo run -q -- run samples/print-modify.lox
 46
 65
 33
@@ -160,54 +90,75 @@ Output:
 
 ---
 
-# 🧪 Testing
+## Language support
 
-A simple test harness is included:
-
-```
-./scripts/test-samples.sh
-```
-
-You can add expected-output diffs as needed.
-
-GitHub Actions CI runs:
-
-```
-cargo build
-scripts/test-samples.sh
-```
+| Feature                                   | Chapter | Status |
+|-------------------------------------------|---------|--------|
+| Scanning (incl. block comments, an extension) | 4   | ✅ |
+| Expressions & evaluation                  | 5–7     | ✅ |
+| Statements, variables, blocks             | 8       | ✅ |
+| `if`, `while`, `for` (desugared), `and`/`or` | 9    | ✅ |
+| Functions, closures, native `clock()`     | 10      | ✅ |
+| Resolving & binding                       | 11      | ⚠️ works, but deviates from the book (see issues) |
+| Classes, `this`, initializers             | 12      | ✅ (some static errors missing) |
+| Inheritance, `super`                      | 13      | ✅ |
+| Error messages with `[line N]`            | 4–13    | ❌ not yet |
 
 ---
 
-# 🌱 Extending the Interpreter
+## Project structure
 
-Here are some fun ideas/upgrades (which are and aren't in lox):
-I'll try to update
+```
+src/
+  main.rs          CLI entrypoint: tokenize / parse / evaluate / run, exit codes
+  tokenizer.rs     Scanner (ch. 4)
+  ast.rs           Expr / Stmt AST + runtime callables (functions, classes, instances)
+  parser.rs        Recursive-descent parser (ch. 6, 8–10, 12–13)
+  resolver.rs      Static variable resolution: expr_id → scope distance (ch. 11)
+  interpreter.rs   Tree-walk interpreter + environments (ch. 7–13)
+  natives.rs       Native functions (clock)
+  value.rs         LiteralValue, LoxCallable trait, truthiness helpers
+  error.rs         ParseError / RuntimeError and exit-code mapping
+  debug_guard.rs   debug! macro (toggle with DEBUG_MODE)
 
-### Beginner Friendly
+samples/           Lox programs used by the test harness
+scripts/
+  test-samples.sh  Runs every sample and checks exit code + expected output
+.github/
+  workflows/rust.yml   CI: build, cargo test, sample harness
+```
 
-- [ ] Add arrays: `[1, 2, 3]`
-- [ ] Add map/object literals: `{ "x": 10 }`
-- [ ] Add a REPL with `rustyline`
-- [ ] Add more built-ins (string ops, math ops)
+## Testing
 
-### Intermediate
+```sh
+cargo test                     # Rust unit tests
+./scripts/test-samples.sh      # end-to-end sample programs
+```
 
-- [ ] Add anonymous `lambda` expressions
-- [ ] Add modules & imports
-- [ ] Add for-each loops
-- [ ] Improve error reporting with line/column info
+CI runs both on every push and pull request to `main`. To add a regression test, drop a `.lox` file into `samples/`
+and register it (with its expected output / exit code) in `scripts/test-samples.sh`.
 
-### Advanced
+## Contributing
 
-- [ ] Build a bytecode compiler + VM (as in Crafting Interpreters Part III)
-- [ ] Add type checking / type inference (Hindley-Milner or gradual types)
-- [ ] Add a basic LSP (syntax highlighting + autocompletion for Lox)
-- [ ] Build a WebAssembly port
-- [ ] Add garbage collection (mark-sweep or arena-based)
+Read [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents should also read [AGENTS.md](AGENTS.md).
+The short version: **match the book's behaviour**, and if your change deliberately doesn't, say so in the PR.
 
-### Tests
+## Beyond the book
 
-- [ ] Build tests in rust
+Ideas for after the book's behaviour is matched. Language extensions go behind a clear opt-in and are tracked as `enhancement` issues:
 
----
+- REPL (the book's `runPrompt`, maybe with `rustyline`)
+- Line/column error reporting with source snippets
+- Lists / maps, more natives (string and math)
+- Anonymous functions (one of the book's chapter 10 challenges)
+- Part III: a bytecode compiler and VM (clox in Rust)
+- LSP, WebAssembly build
+
+## Origins
+
+This project started as a solution to the CodeCrafters "Build Your Own Interpreter" challenge and is now developed
+independently.
+
+## License
+
+[MIT](LICENSE) © iSoham

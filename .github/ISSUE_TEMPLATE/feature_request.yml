@@ -1,0 +1,32 @@
+name: Feature / refactor request
+description: Propose a language extension, tooling improvement, or refactor.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Include example Lox code for language changes.
+    validations:
+      required: true
+  - type: dropdown
+    id: book
+    attributes:
+      label: Relationship to the book
+      options:
+        - Part of the book (Part II / jlox)
+        - One of the book's chapter challenges
+        - Beyond the book (extension)
+        - Internal only (refactor / tooling / docs)
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

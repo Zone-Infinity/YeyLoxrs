@@ -1,0 +1,49 @@
+name: Book conformance
+description: YeyLoxrs behaves differently from Crafting Interpreters / jlox.
+labels: ["book-conformance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        YeyLoxrs treats *Crafting Interpreters* Part II (jlox) as its spec. Use this form when output, an error message, the phase that reports an error, or an exit code differs from the book.
+  - type: input
+    id: chapter
+    attributes:
+      label: Book chapter / section
+      placeholder: https://craftinginterpreters.com/resolving-and-binding.html#resolution-errors
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: Lox program
+      render: lox
+    validations:
+      required: true
+  - type: textarea
+    id: book
+    attributes:
+      label: What the book / jlox does
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: ours
+    attributes:
+      label: What YeyLoxrs does
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Scanner
+        - Parser
+        - Resolver
+        - Interpreter
+        - CLI / exit codes
+        - Error messages
+    validations:
+      required: true

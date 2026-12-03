@@ -1,0 +1,47 @@
+name: Bug report
+description: The interpreter crashes, gives wrong output, or returns the wrong exit code.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! If the problem is specifically that YeyLoxrs behaves differently from the book / jlox, use the **Book conformance** form instead.
+  - type: textarea
+    id: program
+    attributes:
+      label: Minimal Lox program
+      description: The smallest program that reproduces the problem.
+      render: lox
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: cargo run -- run bug.lox
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output and exit code
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected output and exit code
+      description: If you can, include what jlox prints.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit / version
+      placeholder: output of `git rev-parse --short HEAD`
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context

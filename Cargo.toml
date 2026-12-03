@@ -5,3 +5,5 @@ authors = ["iSoham <sohamdokhale1602@gmail.com>"]
 edition = "2021"
 rust-version = "1.91"
 description = "YeyLoxrs - A Lox Interpreter in Rust"
+license = "MIT"
+repository = "https://github.com/Zone-Infinity/YeyLoxrs"
