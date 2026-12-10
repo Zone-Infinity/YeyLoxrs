@@ -45,6 +45,14 @@ impl Resolver {
         Ok(())
     }
 
+    /// Resolve a single expression (used by the `evaluate` command).
+    ///
+    /// No scope is opened: a bare expression cannot declare variables, so
+    /// names resolve as globals, exactly as the interpreter falls back to.
+    pub fn resolve_expression(&mut self, expr: &Expr) -> Result<(), ParseError> {
+        self.resolve_expr(expr)
+    }
+
     fn resolve_stmt(&mut self, stmt: &Stmt) -> Result<(), ParseError> {
         debug!("RESOLVER: resolve_stmt -> {:?}", stmt);
         match stmt {

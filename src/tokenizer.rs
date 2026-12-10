@@ -1,16 +1,25 @@
 //! Scanner / Tokenizer for the Lox language.
 //!
 //! Notes:
-//! - `test == true` will emit `Token::TestNumber(String, f64)` for numeric literals so unit tests can assert the exact lexeme. In production use `test == false` to get `Token::Number(f64)`.
+//! - `ScanMode::Lexeme` emits `Token::TestNumber(String, f64)` for numeric literals so unit tests can assert the exact lexeme. In production use `ScanMode::Value` to get `Token::Number(f64)`.
 
-use crate::ExitCode;
+use crate::error::ExitCode;
 use std::fmt;
 use std::iter::Peekable;
 use std::str::Chars;
 
+/// How number literals are emitted while scanning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanMode {
+    /// Emit `Token::Number(f64)` (production use).
+    Value,
+    /// Emit `Token::TestNumber(lexeme, value)` so tests can assert the exact lexeme.
+    Lexeme,
+}
+
 /// Tokens for the language.
 ///
-/// `TestNumber(String, f64)` is emitted only when `Scanner::scan_tokens(true)` is called (for unit tests where you want to assert the original lexeme).
+/// `TestNumber(String, f64)` is emitted only when scanning with `ScanMode::Lexeme` (for unit tests where you want to assert the original lexeme).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Token {
     Identifier(String),
@@ -160,8 +169,8 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Main scanning entry. `test` controls whether `TestNumber` tokens are emitted.
-    pub fn scan_tokens(&mut self, test: bool) -> (Vec<Token>, ExitCode) {
+    /// Main scanning entry. `mode` controls whether `TestNumber` tokens are emitted.
+    pub fn scan_tokens(&mut self, mode: ScanMode) -> (Vec<Token>, ExitCode) {
         let mut tokens = Vec::new();
         let mut exit_code = ExitCode::Success;
 
@@ -188,7 +197,7 @@ impl<'a> Scanner<'a> {
                     let (lexeme, parsed) = self.read_number();
                     match parsed {
                         Ok(num) => {
-                            if test {
+                            if mode == ScanMode::Lexeme {
                                 tokens.push(Token::TestNumber(lexeme, num));
                             } else {
                                 tokens.push(Token::Number(num));
@@ -405,9 +414,9 @@ impl<'a> Scanner<'a> {
     }
 }
 
-pub fn tokenize(src: &str, test: bool) -> (Vec<Token>, ExitCode) {
+pub fn tokenize(src: &str, mode: ScanMode) -> (Vec<Token>, ExitCode) {
     let mut scanner = Scanner::new(src);
-    scanner.scan_tokens(test)
+    scanner.scan_tokens(mode)
 }
 
 impl fmt::Display for Token {

@@ -3,6 +3,7 @@
 //! This module defines error types used across the scanner/parser/interpreter.
 //! - `ParseError` represents errors discovered while tokenizing/parsing source.
 //! - `RuntimeError` represents runtime problems during evaluation/execution.
+//! - `ExitCode` is the process exit code; `main.rs` maps errors to it.
 //!
 //! The interpreter and parser should return these errors internally.
 //! `main.rs` is responsible for mapping them to process-level `ExitCode` and printing messages in the exact formats you require.
@@ -11,8 +12,37 @@
 //! It should NOT be treated as a "failure" at the process level; `main.rs` will map it to `ExitCode::Success`.
 
 use crate::value::LiteralValue;
-use crate::ExitCode;
 use std::fmt;
+use std::io;
+
+/// Process exit codes, following `sysexits.h` and the book (jlox).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExitCode {
+    /// Success.
+    Success = 0,
+    /// Bad usage: wrong number of arguments or unknown command (`EX_USAGE`).
+    Usage = 64,
+    /// Compile error: scan, parse or resolve failure (`EX_DATAERR`).
+    SyntaxError = 65,
+    /// The input file does not exist (`EX_NOINPUT`).
+    NoInput = 66,
+    /// Runtime error (`EX_SOFTWARE`).
+    RuntimeError = 70,
+    /// The input file exists but cannot be read (`EX_IOERR`).
+    IoError = 74,
+}
+
+impl ExitCode {
+    /// Map a file-read failure to an exit code: a missing file is
+    /// `EX_NOINPUT` (66); any other I/O failure is `EX_IOERR` (74).
+    pub fn from_io_error(err: &io::Error) -> Self {
+        if err.kind() == io::ErrorKind::NotFound {
+            ExitCode::NoInput
+        } else {
+            ExitCode::IoError
+        }
+    }
+}
 
 /// Error type for parse-time problems.
 #[derive(Debug, Clone)]

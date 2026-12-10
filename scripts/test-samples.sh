@@ -105,6 +105,8 @@ tests=(
   "var-redeclare-local-error ERR 65"
   "unterminated-string ERR 65"
   "clock-wrong-arity ERR 70"
+  "empty OK 0"
+  "whitespace-only OK 0"
 )
 
 total=0
@@ -123,6 +125,41 @@ for entry in "${tests[@]}"; do
     failed=$((failed+1))
   fi
 done
+
+# CLI exit codes (issue #5): $1 = name, $2 = expected exit code,
+# $3 = expected stdout (empty = skip the output check), $4.. = CLI args.
+cli_case() {
+  local name=$1 exp_code=$2 expected_text=$3
+  shift 3
+
+  set +e
+  output="$($RUN_CMD "$@" 2>&1)"
+  rc=$?
+  set -e
+
+  local ok=1
+  if [ "$rc" -ne "$exp_code" ]; then ok=0; fi
+  if [ -n "$expected_text" ] && [ "$output" != "$expected_text" ]; then ok=0; fi
+
+  total=$((total+1))
+  if [ "$ok" -eq 1 ]; then
+    printf "%b%-32s%b %b✔ PASS%b\n" "$MAG" "$name" "$RST" "$GRN" "$RST"
+    passed=$((passed+1))
+  else
+    printf "%b%-32s%b %b✖ FAIL%b (exit %d, expected %d)\n" "$MAG" "$name" "$RST" "$RED" "$RST" "$rc" "$exp_code"
+    failed=$((failed+1))
+  fi
+}
+
+# Only `tokenize` prints `EOF  null` for an empty file; `parse`/`evaluate`
+# have no expression to work on, and `run` executes an empty program.
+cli_case "tokenize-empty" 0 "EOF  null" tokenize samples/empty.lox
+cli_case "parse-empty" 65 "" parse samples/empty.lox
+cli_case "evaluate-empty" 65 "" evaluate samples/empty.lox
+cli_case "run-whitespace-only" 0 "" run samples/whitespace-only.lox
+cli_case "no-args" 64 ""
+cli_case "unknown-command" 64 "" bogus samples/empty.lox
+cli_case "missing-file" 66 "" run samples/no-such-file.lox
 
 echo
 printf "%bSUMMARY%b\n" "$WHT" "$RST"

@@ -31,7 +31,7 @@ Run `cargo fmt`, `cargo test`, and `./scripts/test-samples.sh` before you report
   `locals` means the variable is global.
 - Errors: `ParseError` (compile-time, exit 65) and `RuntimeError` (exit 70). `RuntimeError::Return` is control
   flow for `return`, not an error.
-- `ExitCode` lives in `main.rs`.
+- `ExitCode` lives in `error.rs`.
 - `debug!` (from `debug_guard.rs`) is gated by `DEBUG_MODE`. Keep it `false` in commits.
 
 ## Rules
@@ -51,5 +51,4 @@ Run `cargo fmt`, `cargo test`, and `./scripts/test-samples.sh` before you report
 
 - `resolver.rs`: `this`/`super` aren't resolved (no expression id), and some static checks live in the parser or
   interpreter instead of the resolver. Globals get a resolver scope, which the book doesn't do.
-- `main.rs`: argument handling and the per-command pipelines are duplicated. Usage exit codes differ from the book.
 - Tokens carry no line numbers, so errors lack `[line N]`.

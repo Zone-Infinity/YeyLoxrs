@@ -53,18 +53,22 @@ yeyloxrs <command> <file>
 | `evaluate` | Parse and evaluate a **single expression**       | 7            |
 | `run`      | Run a full program (scan → parse → resolve → interpret) | 8–13  |
 
-There is no REPL yet (the book's `runPrompt`). See the issues.
+`tokenize`, `parse` and `evaluate` are debug extras: they are not part of the book's
+interpreter, but expose one pipeline stage at a time. There is no REPL yet (the book's
+`runPrompt`). See the issues.
 
 ### Exit codes
 
 | Code | Meaning                                   |
 |------|-------------------------------------------|
 | 0    | Success                                   |
+| 64   | Bad usage (wrong arguments, unknown command) |
 | 65   | Compile error (scan / parse / resolve)    |
+| 66   | Input file does not exist                 |
 | 70   | Runtime error                             |
-| 127  | Bad usage, unknown command, unreadable file |
+| 74   | Input file cannot be read                 |
 
-65 and 70 match the book (`sysexits.h`). The book uses 64 for usage errors; see the issues.
+64, 65, 66, 70 and 74 match the book (`sysexits.h`).
 
 ## Example
 
@@ -118,7 +122,7 @@ src/
   interpreter.rs   Tree-walk interpreter + environments (ch. 7–13)
   natives.rs       Native functions (clock)
   value.rs         LiteralValue, LoxCallable trait, truthiness helpers
-  error.rs         ParseError / RuntimeError and exit-code mapping
+  error.rs         ParseError / RuntimeError, ExitCode and exit-code mapping
   debug_guard.rs   debug! macro (toggle with DEBUG_MODE)
 
 samples/           Lox programs used by the test harness
