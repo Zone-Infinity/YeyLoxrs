@@ -52,8 +52,8 @@ cargo test
 2. **Branch from `main`.** Use names like `fix/resolver-init-return`, `feat/repl`, `docs/readme`, or `refactor/cli`.
 3. **Keep PRs focused.** One issue per PR. Don't mix refactors with behaviour changes. If a refactor is needed first,
    open it as its own PR.
-4. **Add a test.** Every behaviour change or bug fix should come with a sample in `samples/` that is registered in
-   `scripts/test-samples.sh` with its expected output and exit code, and/or a `#[test]`.
+4. **Add a test.** Every behaviour change or bug fix should come with a sample in `samples/` with its expected
+   output written in the file (`// expect:` comments — see `tests/cli.rs`), and/or a `#[test]`.
 5. **Fill in the PR template**, including the book-conformance section, and link the issue (`Closes #N`).
 
 ### Commit messages
@@ -76,8 +76,12 @@ Short imperative subject (`Resolve this/super in resolver`, `Fix empty-file hand
 ## Adding a sample test
 
 1. Create `samples/<kebab-case-name>.lox`.
-2. Register it in the `tests=( ... )` list in `scripts/test-samples.sh` as `"name OK 0"` or `"name ERR <code>"`.
-3. If it produces output, add its expected stdout to the `case "$name"` block.
+2. Write the expected output in the file itself: `// expect: ...` per stdout line; `// expect runtime error: ...`
+   (exit 70) or `// Error at ...: ...` (exit 65) for errors; `// expect stderr:` / `// expect exit:` when the
+   exact text or code needs pinning.
+3. Run `cargo test` and `./scripts/test-samples.sh` — the sample is picked up automatically. If it fails for a
+   known, separately tracked bug, list it in `tests/expected-failures.txt` with the issue number instead of
+   weakening the expectation.
 
 ## Reporting bugs
 

@@ -460,3 +460,129 @@ impl fmt::Display for Token {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scan(src: &str) -> (Vec<Token>, ExitCode) {
+        tokenize(src, false)
+    }
+
+    #[test]
+    fn scans_keywords_identifiers_and_numbers() {
+        let (tokens, code) = scan("var answer = 42;");
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::Var,
+                Token::Identifier("answer".to_string()),
+                Token::Equal,
+                Token::Number(42.0),
+                Token::Semicolon,
+                Token::EOF,
+            ]
+        );
+    }
+
+    #[test]
+    fn scans_string_bool_and_nil() {
+        let (tokens, code) = scan("\"hi\" true false nil");
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::String("hi".to_string()),
+                Token::Boolean(true),
+                Token::Boolean(false),
+                Token::Nil,
+                Token::EOF,
+            ]
+        );
+    }
+
+    #[test]
+    fn test_mode_keeps_the_number_lexeme() {
+        let (tokens, _) = tokenize("123.45", true);
+        assert_eq!(
+            tokens,
+            vec![Token::TestNumber("123.45".to_string(), 123.45), Token::EOF]
+        );
+        let (tokens, _) = tokenize("123.45", false);
+        assert_eq!(tokens, vec![Token::Number(123.45), Token::EOF]);
+    }
+
+    #[test]
+    fn scans_two_character_operators() {
+        let (tokens, code) = scan("!= == <= >=");
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::BangEqual,
+                Token::EqualEqual,
+                Token::LessEqual,
+                Token::GreaterEqual,
+                Token::EOF,
+            ]
+        );
+    }
+
+    #[test]
+    fn skips_line_and_block_comments() {
+        let (tokens, code) = scan("// a note\n/* multi\nline */ 1");
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(tokens, vec![Token::Number(1.0), Token::EOF]);
+    }
+
+    #[test]
+    fn dot_after_integer_without_fraction_is_a_dot_token() {
+        // `read_number` only takes the `.` when a digit follows it.
+        let (tokens, code) = scan("123.foo");
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::Number(123.0),
+                Token::Dot,
+                Token::Identifier("foo".to_string()),
+                Token::EOF,
+            ]
+        );
+    }
+
+    #[test]
+    fn unterminated_string_is_a_syntax_error() {
+        // The scanner reports the error to stderr; only the code and the
+        // tokens are asserted here.
+        let (tokens, code) = scan("\"oops");
+        assert_eq!(code, ExitCode::SyntaxError);
+        assert_eq!(tokens, vec![Token::EOF]);
+    }
+
+    #[test]
+    fn unexpected_character_is_a_syntax_error() {
+        let (tokens, code) = scan("@");
+        assert_eq!(code, ExitCode::SyntaxError);
+        assert_eq!(tokens, vec![Token::EOF]);
+    }
+
+    #[test]
+    fn unterminated_block_comment_is_a_syntax_error() {
+        let (tokens, code) = scan("/* never closed");
+        assert_eq!(code, ExitCode::SyntaxError);
+        assert_eq!(tokens, vec![Token::EOF]);
+    }
+
+    #[test]
+    fn token_display_matches_command_output() {
+        assert_eq!(Token::Number(42.0).to_string(), "NUMBER 42 42.0");
+        assert_eq!(Token::EOF.to_string(), "EOF  null");
+        assert_eq!(
+            Token::Identifier("x".to_string()).to_string(),
+            "IDENTIFIER x null"
+        );
+        assert_eq!(Token::String("s".to_string()).to_string(), "STRING \"s\" s");
+    }
+}

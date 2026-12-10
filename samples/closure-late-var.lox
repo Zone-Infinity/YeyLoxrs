@@ -12,6 +12,5 @@ var variable = "global";
   f();
 }
 
-// global
-// global
-// EC: 0
+// expect: global
+// expect: global

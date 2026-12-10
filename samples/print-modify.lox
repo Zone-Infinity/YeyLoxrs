@@ -9,7 +9,6 @@ print a;
 a = 65;
 printAndModify();
 
-// 46
-// 65
-// 33
-// EC: 0
+// expect: 46
+// expect: 65
+// expect: 33

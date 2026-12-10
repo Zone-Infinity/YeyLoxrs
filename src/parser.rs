@@ -673,3 +673,83 @@ impl Parser {
         id
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tokenizer::tokenize;
+
+    fn parse_expr(src: &str) -> Result<Expr, ParseError> {
+        let (tokens, _) = tokenize(src, false);
+        Parser::new(tokens).parse_expr()
+    }
+
+    fn parse_program(src: &str) -> Result<Vec<Stmt>, ParseError> {
+        let (tokens, _) = tokenize(src, false);
+        Parser::new(tokens).parse()
+    }
+
+    #[test]
+    fn binary_operators_respect_precedence() {
+        let expr = parse_expr("1 + 2 * 3").expect("parses");
+        assert_eq!(expr.to_string(), "(+ 1.0 (* 2.0 3.0))");
+    }
+
+    #[test]
+    fn grouping_and_unary() {
+        let expr = parse_expr("(1 + 2) * -3").expect("parses");
+        assert_eq!(expr.to_string(), "(* (group (+ 1.0 2.0)) (- 3.0))");
+    }
+
+    #[test]
+    fn assignment_parses_to_assign_expr() {
+        let expr = parse_expr("x = 42").expect("parses");
+        assert_eq!(expr.to_string(), "(assign x 42.0)");
+    }
+
+    #[test]
+    fn call_and_property_access() {
+        let expr = parse_expr("a.b(1, 2)").expect("parses");
+        assert_eq!(expr.to_string(), "(call (get (var a) b) (1.0, 2.0))");
+    }
+
+    #[test]
+    fn parses_var_and_print_statements() {
+        let stmts = parse_program("var a = 1; print a;").expect("parses");
+        assert_eq!(stmts.len(), 2);
+        assert!(
+            matches!(stmts[0], Stmt::Var { ref name, initializer: Some(_) } if name.as_str() == "a")
+        );
+        assert!(matches!(stmts[1], Stmt::Print(_)));
+    }
+
+    #[test]
+    fn empty_program_parses_to_no_statements() {
+        let stmts = parse_program("").expect("parses");
+        assert!(stmts.is_empty());
+    }
+
+    #[test]
+    fn missing_semicolon_is_an_error() {
+        let err = parse_program("var a = 1").expect_err("must fail");
+        assert_eq!(err.to_string(), "Expect ';' after variable declaration.");
+    }
+
+    #[test]
+    fn invalid_assignment_target_is_an_error() {
+        let err = parse_expr("1 = 2").expect_err("must fail");
+        assert_eq!(err.to_string(), "Invalid assignment target.");
+    }
+
+    #[test]
+    fn this_outside_a_class_is_an_error() {
+        let err = parse_expr("this").expect_err("must fail");
+        assert_eq!(err.to_string(), "`this` used outside of class.");
+    }
+
+    #[test]
+    fn super_outside_a_class_is_an_error() {
+        let err = parse_expr("super.foo").expect_err("must fail");
+        assert_eq!(err.to_string(), "Cannot use 'super' outside of a class.");
+    }
+}

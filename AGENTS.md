@@ -40,8 +40,13 @@ Run `cargo fmt`, `cargo test`, and `./scripts/test-samples.sh` before you report
    codes should match jlox. Idiomatic Rust structure (enums and `Result` instead of visitors and exceptions) is fine.
 2. **Declare deviations.** If a change deliberately differs from the book, say so in the PR's *Book conformance*
    section with the chapter link. Don't add language extensions unless an issue asks for them.
-3. **Test every behaviour change.** Add a `samples/*.lox` file, register it in `scripts/test-samples.sh` with
-   its expected stdout and exit code, and/or add a `#[test]`.
+3. **Test every behaviour change.** Add a `samples/*.lox` file with its expected output in `// expect:`
+   comments (stdout), `// expect runtime error:` / `// Error at ...:` (stderr + exit code), or
+   `// expect stderr:` + `// expect exit:` when the exact text or code needs pinning — see `tests/cli.rs`
+   for the format. The sample is picked up automatically by `cargo test` and `scripts/test-samples.sh`;
+   no registration is needed. Add `#[test]`s in the module under test for tokenizer/parser behaviour.
+   A sample that fails for a known, separately tracked bug goes in `tests/expected-failures.txt` with
+   the issue that will fix it — never silently skip a failing sample.
 4. **Keep diffs small and focused.** One issue per PR. Don't reformat or refactor unrelated code. Don't leave
    commented-out code behind.
 5. **Don't touch** `Cargo.lock` dependency versions, the CI workflow, or `LICENSE` unless the task is about them.

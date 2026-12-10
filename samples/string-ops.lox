@@ -1,0 +1,4 @@
+print "foo" + "bar";
+print "count: " + "3";
+// expect: foobar
+// expect: count: 3

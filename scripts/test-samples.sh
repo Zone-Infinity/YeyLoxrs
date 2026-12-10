@@ -35,89 +35,119 @@ BANNER
 printf "%b%s%b\n\n" "$CYN" "                 YeyLoxrs" "$RST"
 
 RUN_CMD="cargo run --quiet --"
+EXPECTED_FAILURES="tests/expected-failures.txt"
 
+# A sample is an expected failure when its name (without .lox) is listed
+# in tests/expected-failures.txt. Such a sample MUST fail; if it starts
+# passing, the harness fails so the entry is removed. tests/cli.rs
+# enforces the same list for the Rust harness.
+is_expected_failure() {
+  local name=$1
+  [ -f "$EXPECTED_FAILURES" ] && grep -Eq "^${name}[[:space:]]" "$EXPECTED_FAILURES"
+}
+
+# Run one sample and compare stdout, stderr and the exit code against
+# the expectations written in the sample file itself (see tests/cli.rs):
+#   // expect: <line>                  expected stdout line
+#   // expect runtime error: <line>    expected stderr line, exit 70
+#   // Error at <where>: <line>         expected stderr line, exit 65
+#   // expect stderr: <line>            expected stderr line, exact text
+#   // expect exit: <code>              explicit exit code
+# Returns 0 on pass, 2 on expected failure, 1 on failure.
 run_case() {
-  # shellcheck disable=SC2034
-  local name=$1 expected=$2 exp_code=${3:-0}
-  local file="samples/${name}.lox"
+  local file=$1
+  local name
+  name=$(basename "$file" .lox)
 
-  set +e
-  output="$($RUN_CMD run "$file" 2>&1)"
-  rc=$?
-  set -e
-
-  local ok=1
-
-  # Check expected error/success
-  if [ "$expected" = "OK" ] && [ "$rc" -ne 0 ]; then ok=0; fi
-  if [ "$expected" = "ERR" ] && [ "$rc" -eq 0 ]; then ok=0; fi
-
-  # Minimal golden outputs
-  local expected_text=""
-  case "$name" in
-    closure-late-var) expected_text=$'global\nglobal' ;;
-    print-modify) expected_text=$'46\n65\n33' ;;
-    method-rebind) expected_text=$'Woof\nCat' ;;
-    baz-inherit) expected_text=$'from bar\nfrom world\nfrom baz' ;;
-    var-redeclare-global-allowed) expected_text=$'value' ;;
-  esac
-
-  if [ -n "$expected_text" ] && [ "$ok" -eq 1 ]; then
-    if ! diff -u <(printf "%s\n" "$expected_text") <(printf "%s\n" "$output") >/dev/null; then
-      ok=0
+  local expected_out expected_err exp_code
+  expected_out=$(sed -n 's/^\/\/ expect: //p' "$file")
+  expected_err=$({
+    sed -n 's/^\/\/ expect runtime error: //p' "$file"
+    sed -n 's/^\/\/ Error at [^:]*: //p' "$file"
+    sed -n 's/^\/\/ expect stderr: //p' "$file"
+  })
+  exp_code=$(sed -n 's/^\/\/ expect exit: \([0-9]*\).*/\1/p' "$file" | head -n 1)
+  if [ -z "$exp_code" ]; then
+    if grep -q '^// expect runtime error: ' "$file"; then
+      exp_code=70
+    elif grep -q '^// Error at ' "$file"; then
+      exp_code=65
+    else
+      exp_code=0
     fi
   fi
 
+  local out_file err_file exp_out_file exp_err_file rc ok xfail
+  out_file=$(mktemp)
+  err_file=$(mktemp)
+  exp_out_file=$(mktemp)
+  exp_err_file=$(mktemp)
+
+  set +e
+  # shellcheck disable=SC2086
+  $RUN_CMD run "$file" >"$out_file" 2>"$err_file"
+  rc=$?
+  set -e
+
+  if [ -n "$expected_out" ]; then printf "%s\n" "$expected_out" >"$exp_out_file"; else : >"$exp_out_file"; fi
+  if [ -n "$expected_err" ]; then printf "%s\n" "$expected_err" >"$exp_err_file"; else : >"$exp_err_file"; fi
+
+  ok=1
+  if [ "$rc" -ne "$exp_code" ]; then ok=0; fi
+  if ! diff -q "$exp_out_file" "$out_file" >/dev/null; then ok=0; fi
+  if ! diff -q "$exp_err_file" "$err_file" >/dev/null; then ok=0; fi
+
+  xfail=0
+  if is_expected_failure "$name"; then xfail=1; fi
+
   # PASS
-  if [ "$ok" -eq 1 ]; then
+  if [ "$ok" -eq 1 ] && [ "$xfail" -eq 0 ]; then
     printf "%b%-32s%b %b✔ PASS%b\n" "$MAG" "$name" "$RST" "$GRN" "$RST"
+    rm -f "$out_file" "$err_file" "$exp_out_file" "$exp_err_file"
     return 0
   fi
 
-  # FAIL
-  printf "%b%-32s%b %b✖ FAIL%b (exit %d)\n" "$MAG" "$name" "$RST" "$RED" "$RST" "$rc"
-
-  if [ -n "$expected_text" ]; then
-    echo -e "${BLU}Expected:${RST}"
-    printf "%s\n" "$expected_text"
-    echo -e "${BLU}Got:${RST}"
-    printf "%s\n\n" "$output"
-
-    diff_out=$(diff -u <(printf "%s\n" "$expected_text") <(printf "%s\n" "$output") || true)
-    echo "$diff_out" | sed \
-      -e "s/^+/${GRN}+/" \
-      -e "s/^-/${RED}-/" \
-      -e "s/^@/${YEL}@/"
-  else
-    echo -e "${BLU}Output:${RST}"
-    printf "%s\n\n" "$output"
+  # XFAIL: a known failure failing as expected.
+  if [ "$ok" -eq 0 ] && [ "$xfail" -eq 1 ]; then
+    printf "%b%-32s%b %b✔ XFAIL%b (known failure, see tests/expected-failures.txt)\n" "$MAG" "$name" "$RST" "$YEL" "$RST"
+    rm -f "$out_file" "$err_file" "$exp_out_file" "$exp_err_file"
+    return 2
   fi
 
+  # FAIL: either a genuine failure, or an expected failure that now passes.
+  if [ "$ok" -eq 1 ]; then
+    printf "%b%-32s%b %b✖ FAIL%b (unexpectedly passes — remove it from tests/expected-failures.txt)\n" "$MAG" "$name" "$RST" "$RED" "$RST"
+    rm -f "$out_file" "$err_file" "$exp_out_file" "$exp_err_file"
+    return 1
+  fi
+
+  printf "%b%-32s%b %b✖ FAIL%b (exit %d, expected %d)\n" "$MAG" "$name" "$RST" "$RED" "$RST" "$rc" "$exp_code"
+  echo -e "${BLU}stdout diff (expected vs got):${RST}"
+  diff -u --label expected-stdout --label got-stdout "$exp_out_file" "$out_file" || true
+  echo -e "${BLU}stderr diff (expected vs got):${RST}"
+  diff -u --label expected-stderr --label got-stderr "$exp_err_file" "$err_file" || true
+  rm -f "$out_file" "$err_file" "$exp_out_file" "$exp_err_file"
   return 1
 }
 
-tests=(
-  "closure-late-var OK 0"
-  "print-modify OK 0"
-  "method-rebind OK 0"
-  "baz-inherit OK 0"
-  "var-redeclare-global-allowed OK 0"
-  "var-redeclare-local-error ERR 65"
-  "unterminated-string ERR 65"
-  "clock-wrong-arity ERR 70"
-)
-
+# Every sample is picked up automatically; adding a test means dropping
+# a .lox file into samples/ with its expectations, not editing this script.
 total=0
 passed=0
 failed=0
+xfailed=0
 
-for entry in "${tests[@]}"; do
+for file in samples/*.lox; do
+  [ -e "$file" ] || continue
   total=$((total+1))
-  name=$(awk '{print $1}' <<< "$entry")
-  expect=$(awk '{print $2}' <<< "$entry")
-  code=$(awk '{print $3}' <<< "$entry")
-
-  if run_case "$name" "$expect" "$code"; then
+  set +e
+  run_case "$file"
+  rc=$?
+  set -e
+  if [ "$rc" -eq 0 ]; then
+    passed=$((passed+1))
+  elif [ "$rc" -eq 2 ]; then
+    xfailed=$((xfailed+1))
     passed=$((passed+1))
   else
     failed=$((failed+1))
@@ -128,6 +158,7 @@ echo
 printf "%bSUMMARY%b\n" "$WHT" "$RST"
 printf "%b%-22s%b %3d\n" "$GRY" "Total tests:" "$RST" "$total"
 printf "%b%-22s%b %3d\n" "$GRN" "Passed:" "$RST" "$passed"
+printf "%b%-22s%b %3d\n" "$YEL" "Expected failures:" "$RST" "$xfailed"
 printf "%b%-22s%b %3d\n" "$RED" "Failed:" "$RST" "$failed"
 
 if [ "$failed" -eq 0 ]; then

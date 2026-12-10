@@ -4,5 +4,4 @@
   print a;
 }
 
-// Already a variable with this name : (a) in this scope.
-// EC: 65
+// Error at 'a': Already a variable with this name : (a) in this scope.

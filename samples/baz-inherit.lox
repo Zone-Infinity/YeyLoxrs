@@ -21,7 +21,6 @@ baz.inbar();
 baz.inworld();
 baz.inbaz();
 
-// from bar
-// from world
-// from baz
-// EC: 0
+// expect: from bar
+// expect: from world
+// expect: from baz

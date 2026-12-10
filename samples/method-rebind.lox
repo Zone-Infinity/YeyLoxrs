@@ -22,6 +22,5 @@ dog.identify = cat.identify;
 cat.makeSound();
 dog.identify();
 
-// Woof
-// Cat
-// EC: 0
+// expect: Woof
+// expect: Cat

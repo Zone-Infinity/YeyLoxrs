@@ -1,0 +1,10 @@
+# Samples listed here are KNOWN to fail against current main. Each line is
+# `<sample-name> <reason>`. Both harnesses (tests/cli.rs and
+# scripts/test-samples.sh) treat a listed sample as an expected failure:
+# it MUST fail; if it starts passing, the harness fails so the entry is
+# removed. See the issue cited in the reason for the fix.
+#
+# Book-conformance failures are tracked, not hidden: a sample whose
+# expected output is the book's behaviour goes here until the fix lands.
+
+var-self-initializer #3: globals get a resolver scope, so `var a = a;` is a resolve error (65) instead of the book's runtime error (70).

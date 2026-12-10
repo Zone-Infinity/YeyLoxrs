@@ -3,5 +3,4 @@ var a = "value";
 var a = a;
 print a;
 
-// value
-// EC: 0
+// expect: value

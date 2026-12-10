@@ -122,6 +122,10 @@ src/
   debug_guard.rs   debug! macro (toggle with DEBUG_MODE)
 
 samples/           Lox programs used by the test harness
+tests/
+  cli.rs               Integration tests: runs the binary on every sample
+  expected-failures.txt  Known failures, with the issue that will fix them
+  book/                Vendored book tests (see tests/book/README.md)
 scripts/
   test-samples.sh  Runs every sample and checks exit code + expected output
 .github/
@@ -136,7 +140,10 @@ cargo test                     # Rust unit tests
 ```
 
 CI runs both on every push and pull request to `main`. To add a regression test, drop a `.lox` file into `samples/`
-and register it (with its expected output / exit code) in `scripts/test-samples.sh`.
+with its expected output in `// expect:` comments (stdout), `// expect runtime error:` / `// Error at ...:`
+(stderr + exit code); both harnesses pick it up automatically, no registration needed. A sample that fails for a
+known, separately tracked bug goes in `tests/expected-failures.txt` with the issue number. See `tests/cli.rs` for
+the full format, and `tests/book/README.md` for vendoring the book's own test suite.
 
 ## Contributing
 

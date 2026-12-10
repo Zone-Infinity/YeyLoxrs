@@ -1,0 +1,2 @@
+print nosuchvar;
+// expect runtime error: Undefined variable 'nosuchvar'.
