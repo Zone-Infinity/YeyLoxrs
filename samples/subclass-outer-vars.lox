@@ -1,0 +1,25 @@
+var greeting = "hi";
+var count = 0;
+
+class A {}
+
+class B < A {
+  say() { print greeting; }
+  bump() { count = count + 1; }
+  make() { return B(); }
+}
+
+var b = B();
+b.say();
+b.bump();
+b.bump();
+print count;
+print b.make();
+
+{
+  var local = "local";
+  class C < A {
+    show() { print local; }
+  }
+  C().show();
+}
