@@ -117,6 +117,14 @@ impl Parser {
         }
     }
 
+    /// Closures may still reference earlier expression IDs. Reset only per-source state.
+    pub fn reset_source(&mut self, tokens: Vec<Token>) {
+        *self = Self {
+            expr_id_counter: self.expr_id_counter,
+            ..Self::new(tokens)
+        };
+    }
+
     /// Parse a sequence of declarations/statements until EOF.
     pub fn parse(&mut self) -> Result<Vec<Stmt>, ParseError> {
         let mut statements = Vec::new();

@@ -1,6 +1,7 @@
 //! CLI entrypoint for the Lox interpreter.
 //!
 //! Commands:
+//! - `repl` (or no arguments): run one line at a time in a shared session
 //! - `tokenize <filename>` : print tokens (keeps token Display formatting)
 //! - `parse <filename>`    : parse a single expression and print it
 //! - `evaluate <filename>` : parse a single expression, evaluate it, print value with `{:#}`
@@ -29,6 +30,7 @@ use crate::resolver::Resolver;
 use crate::tokenizer::{tokenize, ScanMode, Token};
 use crate::value::LiteralValue;
 use std::collections::HashMap;
+use std::io::{self, Write};
 use std::str::FromStr;
 use std::{env, fs, process::exit};
 
@@ -63,6 +65,15 @@ fn main() {
 /// Parse arguments, read the file and dispatch to the command.
 /// Returns the process exit code; `main` is the only place that exits.
 fn run_cli(args: &[String]) -> ExitCode {
+    if matches!(args, [_]) || matches!(args, [_, cmd] if cmd == "repl") {
+        return match run_prompt() {
+            Ok(()) => ExitCode::Success,
+            Err(err) => {
+                eprintln!("Prompt I/O error: {err}");
+                ExitCode::from_io_error(&err)
+            }
+        };
+    }
     let (command, filename) = match parse_args(args) {
         Ok(pair) => pair,
         Err(code) => return code,
@@ -80,7 +91,11 @@ fn run_cli(args: &[String]) -> ExitCode {
         Command::Tokenize => run_tokenize(&source),
         Command::Parse => run_parse(&source),
         Command::Evaluate => run_evaluate(&source),
-        Command::Run => run(&source),
+        Command::Run => run(
+            &source,
+            &mut Interpreter::new(),
+            &mut Parser::new(Vec::new()),
+        ),
     }
 }
 
@@ -89,7 +104,7 @@ fn run_cli(args: &[String]) -> ExitCode {
 fn parse_args(args: &[String]) -> Result<(Command, &str), ExitCode> {
     let program = args.first().map(String::as_str).unwrap_or("yeyloxrs");
     if args.len() != 3 {
-        eprintln!("Usage: {} <command> <filename>", program);
+        eprintln!("Usage: {} [repl | <command> <filename>]", program);
         return Err(ExitCode::Usage);
     }
     match args[1].parse() {
@@ -122,8 +137,8 @@ fn parse_expression(tokens: Vec<Token>) -> Result<Expr, ExitCode> {
 }
 
 /// Parse a whole program from already-scanned tokens.
-fn parse_program(tokens: Vec<Token>) -> Result<Vec<Stmt>, ExitCode> {
-    let mut parser = Parser::new(tokens);
+fn parse_program(parser: &mut Parser, tokens: Vec<Token>) -> Result<Vec<Stmt>, ExitCode> {
+    parser.reset_source(tokens);
     parser.parse().map_err(|err| {
         eprintln!("{}", err);
         ExitCode::SyntaxError
@@ -150,14 +165,30 @@ fn resolve_program(statements: &[Stmt]) -> Result<HashMap<usize, usize>, ExitCod
     Ok(resolver.locals)
 }
 
+fn run_prompt() -> io::Result<()> {
+    let mut interpreter = Interpreter::new();
+    let mut parser = Parser::new(Vec::new());
+    let mut line = String::new();
+    loop {
+        print!("> ");
+        io::stdout().flush()?;
+        line.clear();
+        if io::stdin().read_line(&mut line)? == 0 {
+            return Ok(());
+        }
+        // Diagnostics belong to this line. Only EOF or I/O errors end the session.
+        run(&line, &mut interpreter, &mut parser);
+    }
+}
+
 /// Full pipeline: tokenize -> parse -> resolve -> execute.
 /// Returns an ExitCode reflecting the result.
-fn run(source: &str) -> ExitCode {
+fn run(source: &str, interpreter: &mut Interpreter, parser: &mut Parser) -> ExitCode {
     let tokens = match scan(source, ScanMode::Value) {
         Ok(tokens) => tokens,
         Err(code) => return code,
     };
-    let statements = match parse_program(tokens) {
+    let statements = match parse_program(parser, tokens) {
         Ok(statements) => statements,
         Err(code) => return code,
     };
@@ -166,8 +197,7 @@ fn run(source: &str) -> ExitCode {
         Err(code) => return code,
     };
 
-    let mut interpreter = Interpreter::new();
-    interpreter.locals = locals;
+    interpreter.locals.extend(locals);
     for stmt in statements {
         match interpreter.execute(&stmt) {
             Ok(()) => continue,
@@ -255,7 +285,6 @@ mod tests {
     #[test]
     fn bad_usage_exits_64() {
         let prog = "yeyloxrs".to_string();
-        assert_eq!(run_cli(std::slice::from_ref(&prog)), ExitCode::Usage);
         assert_eq!(run_cli(&[prog.clone(), "run".to_string()]), ExitCode::Usage);
         assert_eq!(
             run_cli(&[

@@ -254,8 +254,8 @@ fn cli_usage_errors() {
             stderr_nonempty: false,
         },
         CliCase {
-            name: "no-args",
-            args: vec![],
+            name: "repl-with-filename",
+            args: vec!["repl".into(), sample.to_string_lossy().into_owned()],
             expected_code: 64,
             stdout_empty: true,
             stderr_nonempty: true,
@@ -308,5 +308,44 @@ fn cli_usage_errors() {
             failures.len(),
             failures.join("\n")
         );
+    }
+}
+
+fn prompt(args: &[&str], input: &str) -> std::process::Output {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_yeyloxrs"))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn prompt_preserves_closures_and_exits_on_eof() {
+    for args in [&[][..], &["repl"][..]] {
+        let out = prompt(args, include_str!("../samples/repl-closure.lox"));
+        assert!(out.status.success());
+        assert!(out.stderr.is_empty());
+        assert_eq!(out.stdout, b"> > > 41\n> 1\n> 2\n> > > > ");
+    }
+}
+
+#[test]
+fn prompt_recovers_after_errors() {
+    for invalid in ["@", "var ;", "return 1;", "{ print missing; }"] {
+        let out = prompt(&["repl"], &format!("var a = 7;\n{invalid}\nprint a;"));
+        assert!(out.status.success());
+        assert!(!out.stderr.is_empty(), "{invalid}");
+        assert_eq!(out.stdout, b"> > > 7\n> ");
     }
 }
