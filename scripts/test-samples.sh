@@ -183,7 +183,10 @@ cli_case "tokenize-empty" 0 "EOF  null" tokenize samples/empty.lox
 cli_case "parse-empty" 65 "" parse samples/empty.lox
 cli_case "evaluate-empty" 65 "" evaluate samples/empty.lox
 cli_case "run-whitespace-only" 0 "" run samples/whitespace-only.lox
-cli_case "no-args" 64 ""
+cli_case "no-args" 0 "> " </dev/null
+cli_case "repl" 0 "> 42
+> " repl <<<"print 42;"
+cli_case "repl-with-filename" 64 "" repl samples/empty.lox
 cli_case "unknown-command" 64 "" bogus samples/empty.lox
 cli_case "missing-file" 66 "" run samples/no-such-file.lox
 
