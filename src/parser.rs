@@ -102,8 +102,6 @@ pub struct Parser {
     tokens: Vec<Token>,
     current: usize,
     expr_id_counter: usize,
-    in_class: bool,
-    in_class_has_super: bool,
 }
 
 impl Parser {
@@ -112,8 +110,6 @@ impl Parser {
             tokens,
             current: 0,
             expr_id_counter: 0,
-            in_class: false,
-            in_class_has_super: false,
         }
     }
 
@@ -238,15 +234,11 @@ impl Parser {
 
         // Body
         self.consume(TokenKind::LeftBrace, "Expect '{' before class body.")?;
-        self.in_class = true;
-        self.in_class_has_super = super_class.is_some();
 
         let mut methods = Vec::new();
         while !self.check_kind(TokenKind::RightBrace) && !self.is_at_end() {
             methods.push(self.fun_declaration()?);
         }
-        self.in_class = false;
-        self.in_class_has_super = false;
         self.consume(TokenKind::RightBrace, "Expect '}' after class body.")?;
 
         Ok(Stmt::Class {
@@ -555,22 +547,8 @@ impl Parser {
                 self.consume(TokenKind::RightParen, "Expect ')' after expression.")?;
                 Ok(Expr::Grouping(Box::new(expr)))
             }
-            Some(Token::This) => {
-                if !self.in_class {
-                    return Err(ParseError::from("`this` used outside of class."));
-                }
-                Ok(Expr::This)
-            }
+            Some(Token::This) => Ok(Expr::This),
             Some(Token::Super) => {
-                if !self.in_class {
-                    return Err(ParseError::from("Cannot use 'super' outside of a class."));
-                }
-                if !self.in_class_has_super {
-                    return Err(ParseError::from(
-                        "Cannot use 'super' in a class with no superclass.",
-                    ));
-                }
-
                 // expect .method
                 self.consume(TokenKind::Dot, "Expect '.' after super.")?;
                 let next = self.advance().ok_or_else(|| {
@@ -742,14 +720,11 @@ mod tests {
     }
 
     #[test]
-    fn this_outside_a_class_is_an_error() {
-        let err = parse_expr("this").expect_err("must fail");
-        assert_eq!(err.to_string(), "`this` used outside of class.");
-    }
-
-    #[test]
-    fn super_outside_a_class_is_an_error() {
-        let err = parse_expr("super.foo").expect_err("must fail");
-        assert_eq!(err.to_string(), "Cannot use 'super' outside of a class.");
+    fn this_and_super_parse_anywhere() {
+        // Using them outside a class is a resolver error, not a syntax error.
+        let expr = parse_expr("this").expect("parses");
+        assert_eq!(expr.to_string(), "this");
+        let expr = parse_expr("super.foo").expect("parses");
+        assert_eq!(expr.to_string(), "(super foo)");
     }
 }

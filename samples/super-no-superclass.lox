@@ -1,0 +1,6 @@
+print "must not run";
+class A {
+  m() { super.m(); }
+}
+
+// Error at 'super': Can't use 'super' in a class with no superclass.

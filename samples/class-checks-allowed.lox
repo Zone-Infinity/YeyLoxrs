@@ -1,0 +1,44 @@
+// Valid programs close to the resolver's static errors.
+class Early {
+  init(stop) {
+    this.state = "early";
+    if (stop) return;
+    this.state = "late";
+  }
+}
+print Early(true).state;
+print Early(false).state;
+
+// A function nested in an initializer may return a value.
+class Nested {
+  init() {
+    fun two() { return 2; }
+    this.value = two();
+  }
+}
+print Nested().value;
+
+// `this` and `super` still work after a nested class declaration.
+class Base {
+  name() { return "base"; }
+}
+class Outer < Base {
+  name() {
+    class Inner {
+      name() { return "inner"; }
+    }
+    fun viaThis() { return this.tag; }
+    this.tag = "outer";
+    print Inner().name();
+    print viaThis();
+    return super.name();
+  }
+}
+print Outer().name();
+
+// expect: early
+// expect: late
+// expect: 2
+// expect: inner
+// expect: outer
+// expect: base

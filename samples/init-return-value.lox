@@ -1,0 +1,6 @@
+print "must not run";
+class A {
+  init() { return 1; }
+}
+
+// Error at 'return': Can't return a value from an initializer.
