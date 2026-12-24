@@ -13,10 +13,18 @@ enum FunctionType {
     Initializer,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum ClassType {
+    None,
+    Class,
+    Subclass,
+}
+
 /// Resolver: minimal implementation that records lexical distance for variable exprs.
 pub struct Resolver {
     scopes: Vec<HashMap<String, bool>>, // bool => defined?
     current_function: FunctionType,
+    current_class: ClassType,
     pub locals: HashMap<usize, usize>, // expr_id => distance
 }
 
@@ -25,6 +33,7 @@ impl Resolver {
         Self {
             scopes: Vec::new(),
             current_function: FunctionType::None,
+            current_class: ClassType::None,
             locals: HashMap::new(),
         }
     }
@@ -98,29 +107,7 @@ impl Resolver {
                 self.declare(name);
                 self.define(name);
 
-                let previous_function = self.current_function;
-                self.current_function = FunctionType::Function;
-
-                self.begin_scope();
-                for p in params {
-                    if let Some(scope) = self.scopes.last() {
-                        if scope.contains_key(p) {
-                            return Err(ParseError::from(format!(
-                                "Already a variable with this name : ({}) in this scope.",
-                                p
-                            )));
-                        }
-                        debug!("RESOLVER: function param '{}'", p);
-                        self.declare(p);
-                        self.define(p);
-                    }
-                }
-                for s in body {
-                    self.resolve_stmt(s)?;
-                }
-                self.end_scope();
-
-                self.current_function = previous_function;
+                self.resolve_function(params, body, FunctionType::Function)?;
                 debug!("RESOLVER: function '{}' resolved", name);
                 Ok(())
             }
@@ -142,8 +129,15 @@ impl Resolver {
                     name
                 );
 
+                let enclosing_class = self.current_class;
+                self.current_class = ClassType::Class;
+
                 // Resolve optional superclass first (if any)
                 if let Some(sup) = super_class {
+                    if matches!(sup.as_ref(), Expr::Variable { name: n, .. } if n == name) {
+                        return Err(ParseError::from("A class can't inherit from itself."));
+                    }
+                    self.current_class = ClassType::Subclass;
                     debug!(
                         "RESOLVER: resolving superclass expression for class '{}': {:?}",
                         name, sup
@@ -170,26 +164,12 @@ impl Resolver {
                             method_name, name
                         );
 
-                        let previous_function = self.current_function;
-                        self.current_function = if method_name == "init" {
+                        let kind = if method_name == "init" {
                             FunctionType::Initializer
                         } else {
                             FunctionType::Method
                         };
-
-                        self.begin_scope();
-                        self.declare("this");
-                        self.define("this");
-                        for p in params {
-                            self.declare(p);
-                            self.define(p);
-                        }
-                        for s in body {
-                            self.resolve_stmt(s)?;
-                        }
-                        self.end_scope();
-
-                        self.current_function = previous_function;
+                        self.resolve_function(params, body, kind)?;
                     } else {
                         debug!("RESOLVER: class contains non-function item: {:?}", m);
                     }
@@ -199,6 +179,7 @@ impl Resolver {
                     self.end_scope();
                 }
 
+                self.current_class = enclosing_class;
                 debug!("RESOLVER: completed class '{}'", name);
                 Ok(())
             }
@@ -228,11 +209,50 @@ impl Resolver {
                     return Err(ParseError::from("Can't return from top-level statement"));
                 }
                 if let Some(e) = expr {
+                    if self.current_function == FunctionType::Initializer {
+                        return Err(ParseError::from(
+                            "Can't return a value from an initializer.",
+                        ));
+                    }
                     self.resolve_expr(e)?;
                 }
                 Ok(())
             }
         }
+    }
+
+    /// Resolve the parameters and body of a function or method in a new scope.
+    fn resolve_function(
+        &mut self,
+        params: &[String],
+        body: &[Stmt],
+        kind: FunctionType,
+    ) -> Result<(), ParseError> {
+        let enclosing_function = self.current_function;
+        self.current_function = kind;
+
+        self.begin_scope();
+        if matches!(kind, FunctionType::Method | FunctionType::Initializer) {
+            self.define("this");
+        }
+        for p in params {
+            if self.scopes.last().is_some_and(|s| s.contains_key(p)) {
+                return Err(ParseError::from(format!(
+                    "Already a variable with this name : ({}) in this scope.",
+                    p
+                )));
+            }
+            debug!("RESOLVER: function param '{}'", p);
+            self.declare(p);
+            self.define(p);
+        }
+        for s in body {
+            self.resolve_stmt(s)?;
+        }
+        self.end_scope();
+
+        self.current_function = enclosing_function;
+        Ok(())
     }
 
     fn resolve_expr(&mut self, expr: &Expr) -> Result<(), ParseError> {
@@ -294,7 +314,17 @@ impl Resolver {
                 self.resolve_expr(object)?;
                 self.resolve_expr(value)
             }
-            Expr::This | Expr::Super { .. } => Ok(()),
+            Expr::This => match self.current_class {
+                ClassType::None => Err(ParseError::from("Can't use 'this' outside of a class.")),
+                ClassType::Class | ClassType::Subclass => Ok(()),
+            },
+            Expr::Super { .. } => match self.current_class {
+                ClassType::None => Err(ParseError::from("Can't use 'super' outside of a class.")),
+                ClassType::Class => Err(ParseError::from(
+                    "Can't use 'super' in a class with no superclass.",
+                )),
+                ClassType::Subclass => Ok(()),
+            },
         }
     }
 

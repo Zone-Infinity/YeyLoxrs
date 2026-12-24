@@ -361,6 +361,8 @@ mod tests {
             Ok(LiteralValue::String("hello".to_string()))
         );
         assert_eq!(evaluate_expression(""), Err(ExitCode::SyntaxError));
+        assert_eq!(evaluate_expression("this"), Err(ExitCode::SyntaxError));
+        assert_eq!(evaluate_expression("super.foo"), Err(ExitCode::SyntaxError));
     }
 
     #[test]

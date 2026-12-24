@@ -1,0 +1,6 @@
+print "must not run";
+class B {
+  m(a, a) {}
+}
+
+// Error at 'a': Already a variable with this name : (a) in this scope.

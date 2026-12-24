@@ -252,17 +252,7 @@ impl Interpreter {
                         | LiteralValue::Bool(_) => {
                             return Err(RuntimeError::generic("Super class must be a class"))
                         }
-                        _ => {
-                            // Make this better
-                            if let Expr::Variable { id: _id, name: n } = super_expr.as_ref() {
-                                if n == name {
-                                    return Err(RuntimeError::syntax(
-                                        "A class cannot inherit itself.",
-                                    ));
-                                }
-                            }
-                            return Err(RuntimeError::syntax("Super class must be a class"));
-                        }
+                        _ => return Err(RuntimeError::syntax("Super class must be a class")),
                     }
                 } else {
                     None
