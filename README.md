@@ -104,7 +104,7 @@ $ cargo run -q -- run samples/print-modify.lox
 | `if`, `while`, `for` (desugared), `and`/`or` | 9    | ✅ |
 | Functions, closures, native `clock()`     | 10      | ✅ |
 | Resolving & binding                       | 11      | ⚠️ works, but deviates from the book (see [#3](https://github.com/Zone-Infinity/YeyLoxrs/issues/3)) |
-| Classes, `this`, initializers             | 12      | ✅ (some static errors missing) |
+| Classes, `this`, initializers             | 12      | ✅ |
 | Inheritance, `super`                      | 13      | ✅ |
 | Error messages with `[line N]`            | 4–13    | ❌ not yet |
 
