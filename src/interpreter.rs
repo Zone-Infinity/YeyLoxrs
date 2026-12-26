@@ -537,9 +537,10 @@ impl Interpreter {
                 value,
             } => {
                 let obj = self.evaluate(object)?;
-                let val = self.evaluate(value)?;
+
                 match obj {
                     LiteralValue::Instance(inst_rc) => {
+                        let val = self.evaluate(value)?;
                         inst_rc.set(property.clone(), val.clone());
                         Ok(val)
                     }
