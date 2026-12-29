@@ -250,7 +250,7 @@ impl Interpreter {
                         | LiteralValue::String(_)
                         | LiteralValue::Number(_)
                         | LiteralValue::Bool(_) => {
-                            return Err(RuntimeError::generic("Super class must be a class"))
+                            return Err(RuntimeError::generic("Superclass must be a class."))
                         }
                         _ => {
                             // Make this better
@@ -261,7 +261,7 @@ impl Interpreter {
                                     ));
                                 }
                             }
-                            return Err(RuntimeError::syntax("Super class must be a class"));
+                            return Err(RuntimeError::generic("Superclass must be a class."));
                         }
                     }
                 } else {
