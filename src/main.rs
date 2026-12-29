@@ -152,6 +152,12 @@ fn resolve_expression(expr: &Expr) -> Result<HashMap<usize, usize>, ExitCode> {
         eprintln!("{}", err);
         ExitCode::SyntaxError
     })?;
+    if !resolver.errors.is_empty() {
+        for err in resolver.errors {
+            eprintln!("{}", err);
+        }
+        return Err(ExitCode::SyntaxError);
+    }
     Ok(resolver.locals)
 }
 
@@ -162,6 +168,12 @@ fn resolve_program(statements: &[Stmt]) -> Result<HashMap<usize, usize>, ExitCod
         eprintln!("{}", err);
         ExitCode::SyntaxError
     })?;
+    if !resolver.errors.is_empty() {
+        for err in resolver.errors {
+            eprintln!("{}", err);
+        }
+        return Err(ExitCode::SyntaxError);
+    }
     Ok(resolver.locals)
 }
 
