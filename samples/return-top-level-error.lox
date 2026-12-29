@@ -1,0 +1,3 @@
+return 1;
+// expect stderr: Can't return from top-level code.
+// expect exit: 65
