@@ -312,6 +312,10 @@ fn cli_usage_errors() {
 }
 
 fn prompt(args: &[&str], input: &str) -> std::process::Output {
+    prompt_bytes(args, input.as_bytes())
+}
+
+fn prompt_bytes(args: &[&str], input: &[u8]) -> std::process::Output {
     use std::io::Write;
     use std::process::Stdio;
     let mut child = Command::new(env!("CARGO_BIN_EXE_yeyloxrs"))
@@ -321,12 +325,7 @@ fn prompt(args: &[&str], input: &str) -> std::process::Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
     child.wait_with_output().unwrap()
 }
 
@@ -348,4 +347,12 @@ fn prompt_recovers_after_errors() {
         assert!(!out.stderr.is_empty(), "{invalid}");
         assert_eq!(out.stdout, b"> > > 7\n> ");
     }
+}
+
+#[test]
+fn prompt_discards_invalid_utf8_and_preserves_state() {
+    let out = prompt_bytes(&["repl"], b"var a = 7;\na = 9;\xff\nprint a;\n");
+    assert!(out.status.success());
+    assert_eq!(out.stdout, b"> > > 7\n> ");
+    assert_eq!(out.stderr, b"Invalid UTF-8 in input line.\n");
 }

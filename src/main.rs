@@ -30,7 +30,7 @@ use crate::resolver::Resolver;
 use crate::tokenizer::{tokenize, ScanMode, Token};
 use crate::value::LiteralValue;
 use std::collections::HashMap;
-use std::io::{self, Write};
+use std::io::{self, BufRead, Write};
 use std::str::FromStr;
 use std::{env, fs, process::exit};
 
@@ -168,16 +168,21 @@ fn resolve_program(statements: &[Stmt]) -> Result<HashMap<usize, usize>, ExitCod
 fn run_prompt() -> io::Result<()> {
     let mut interpreter = Interpreter::new();
     let mut parser = Parser::new(Vec::new());
-    let mut line = String::new();
+    let mut stdin = io::stdin().lock();
+    let mut line = Vec::new();
     loop {
         print!("> ");
         io::stdout().flush()?;
         line.clear();
-        if io::stdin().read_line(&mut line)? == 0 {
+        if stdin.read_until(b'\n', &mut line)? == 0 {
             return Ok(());
         }
         // Diagnostics belong to this line. Only EOF or I/O errors end the session.
-        run(&line, &mut interpreter, &mut parser);
+        let Ok(source) = std::str::from_utf8(&line) else {
+            eprintln!("Invalid UTF-8 in input line.");
+            continue;
+        };
+        run(source, &mut interpreter, &mut parser);
     }
 }
 
