@@ -4,7 +4,7 @@
 
 use crate::ast::{Expr, Stmt};
 use crate::error::ParseError;
-use crate::tokenizer::Token;
+use crate::tokenizer::{LocatedToken, Token};
 use crate::value::LiteralValue;
 
 /// We create a TokenKind enum to compare token *kinds* without caring about variant payloads (e.g., Identifier(String) vs Identifier("x")).
@@ -99,13 +99,13 @@ fn kind_of(token: &Token) -> TokenKind {
 }
 
 pub struct Parser {
-    tokens: Vec<Token>,
+    tokens: Vec<LocatedToken>,
     current: usize,
     expr_id_counter: usize,
 }
 
 impl Parser {
-    pub fn new(tokens: Vec<Token>) -> Self {
+    pub fn new(tokens: Vec<LocatedToken>) -> Self {
         Self {
             tokens,
             current: 0,
@@ -114,7 +114,7 @@ impl Parser {
     }
 
     /// Closures may still reference earlier expression IDs. Reset only per-source state.
-    pub fn reset_source(&mut self, tokens: Vec<Token>) {
+    pub fn reset_source(&mut self, tokens: Vec<LocatedToken>) {
         *self = Self {
             expr_id_counter: self.expr_id_counter,
             ..Self::new(tokens)
@@ -475,7 +475,7 @@ impl Parser {
 
     fn parse_unary(&mut self) -> Result<Expr, ParseError> {
         if self.match_any_kinds(&[TokenKind::Bang, TokenKind::Minus]) {
-            let operator = self.previous().cloned().unwrap();
+            let operator = self.tokens[self.current - 1].clone();
             let right = self.parse_unary()?;
             return Ok(Expr::Unary {
                 operator,
@@ -591,11 +591,11 @@ impl Parser {
     ) -> Result<Expr, ParseError>
     where
         F: Fn(&mut Parser) -> Result<Expr, ParseError>,
-        B: Fn(Box<Expr>, Token, Box<Expr>) -> Expr,
+        B: Fn(Box<Expr>, LocatedToken, Box<Expr>) -> Expr,
     {
         let mut expr = sub_parser(self)?;
         while self.match_any_kinds(ops) {
-            let operator = self.previous().cloned().unwrap();
+            let operator = self.tokens[self.current - 1].clone();
             let right = sub_parser(self)?;
             expr = builder(Box::new(expr), operator, Box::new(right))
         }
@@ -635,18 +635,18 @@ impl Parser {
         if !self.is_at_end() {
             let tok = self.tokens[self.current].clone();
             self.current += 1;
-            Some(tok)
+            Some(tok.token)
         } else {
             None
         }
     }
 
     fn previous(&self) -> Option<&Token> {
-        (self.current > 0).then(|| &self.tokens[self.current - 1])
+        (self.current > 0).then(|| &self.tokens[self.current - 1].token)
     }
 
     fn peek(&self) -> Option<&Token> {
-        self.tokens.get(self.current)
+        self.tokens.get(self.current).map(|token| &token.token)
     }
 
     fn is_at_end(&self) -> bool {
@@ -734,5 +734,53 @@ mod tests {
         assert_eq!(expr.to_string(), "this");
         let expr = parse_expr("super.foo").expect("parses");
         assert_eq!(expr.to_string(), "(super foo)");
+    }
+}
+
+#[cfg(test)]
+mod line_tracking_tests {
+    use super::*;
+    use crate::tokenizer::{tokenize, ScanMode};
+
+    #[test]
+    fn binary_operator_retains_source_line() {
+        let (tokens, _) = tokenize("10\n- 2", ScanMode::Value);
+        let expr = Parser::new(tokens).parse_expr().unwrap();
+
+        match expr {
+            Expr::Binary { operator, .. } => {
+                assert_eq!(operator.token, Token::Minus);
+                assert_eq!(operator.line, 2);
+            }
+            _ => panic!("Expected binary expression"),
+        }
+    }
+
+    #[test]
+    fn unary_operator_retains_source_line() {
+        let (tokens, _) = tokenize("\n-42", ScanMode::Value);
+        let expr = Parser::new(tokens).parse_expr().unwrap();
+
+        match expr {
+            Expr::Unary { operator, .. } => {
+                assert_eq!(operator.token, Token::Minus);
+                assert_eq!(operator.line, 2);
+            }
+            _ => panic!("Expected unary expression"),
+        }
+    }
+
+    #[test]
+    fn logical_operator_retains_source_line() {
+        let (tokens, _) = tokenize("true\nand false", ScanMode::Value);
+        let expr = Parser::new(tokens).parse_expr().unwrap();
+
+        match expr {
+            Expr::Logical { operator, .. } => {
+                assert_eq!(operator.token, Token::And);
+                assert_eq!(operator.line, 2);
+            }
+            _ => panic!("Expected logical expression"),
+        }
     }
 }

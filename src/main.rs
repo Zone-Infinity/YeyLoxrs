@@ -27,7 +27,7 @@ use crate::error::ExitCode;
 use crate::interpreter::Interpreter;
 use crate::parser::Parser;
 use crate::resolver::Resolver;
-use crate::tokenizer::{tokenize, ScanMode, Token};
+use crate::tokenizer::{tokenize, LocatedToken, ScanMode};
 use crate::value::LiteralValue;
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
@@ -118,7 +118,7 @@ fn parse_args(args: &[String]) -> Result<(Command, &str), ExitCode> {
 
 /// Scan source into tokens. On a scan error the scanner has already reported
 /// each problem, so this only carries the exit code.
-fn scan(source: &str, mode: ScanMode) -> Result<Vec<Token>, ExitCode> {
+fn scan(source: &str, mode: ScanMode) -> Result<Vec<LocatedToken>, ExitCode> {
     let (tokens, code) = tokenize(source, mode);
     if code == ExitCode::Success {
         Ok(tokens)
@@ -128,7 +128,7 @@ fn scan(source: &str, mode: ScanMode) -> Result<Vec<Token>, ExitCode> {
 }
 
 /// Parse a single expression from already-scanned tokens.
-fn parse_expression(tokens: Vec<Token>) -> Result<Expr, ExitCode> {
+fn parse_expression(tokens: Vec<LocatedToken>) -> Result<Expr, ExitCode> {
     let mut parser = Parser::new(tokens);
     parser.parse_expr().map_err(|err| {
         eprintln!("{}", err);
@@ -137,7 +137,7 @@ fn parse_expression(tokens: Vec<Token>) -> Result<Expr, ExitCode> {
 }
 
 /// Parse a whole program from already-scanned tokens.
-fn parse_program(parser: &mut Parser, tokens: Vec<Token>) -> Result<Vec<Stmt>, ExitCode> {
+fn parse_program(parser: &mut Parser, tokens: Vec<LocatedToken>) -> Result<Vec<Stmt>, ExitCode> {
     parser.reset_source(tokens);
     parser.parse().map_err(|err| {
         eprintln!("{}", err);
@@ -282,6 +282,7 @@ fn evaluate_expression(source: &str) -> Result<LiteralValue, ExitCode> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tokenizer::Token;
     use std::io;
 
     fn write_temp_file(name: &str, contents: &str) -> std::path::PathBuf {
@@ -378,13 +379,16 @@ mod tests {
         let (tokens, code) = tokenize("123.50", ScanMode::Lexeme);
         assert_eq!(code, ExitCode::Success);
         assert_eq!(
-            tokens.first(),
+            tokens.first().map(|t| &t.token),
             Some(&Token::TestNumber("123.50".to_string(), 123.5))
         );
 
         let (tokens, code) = tokenize("123.50", ScanMode::Value);
         assert_eq!(code, ExitCode::Success);
-        assert_eq!(tokens.first(), Some(&Token::Number(123.5)));
+        assert_eq!(
+            tokens.first().map(|t| &t.token),
+            Some(&Token::Number(123.5))
+        );
     }
 
     #[test]
@@ -392,7 +396,9 @@ mod tests {
         for source in ["", "  \n\t"] {
             let (tokens, code) = tokenize(source, ScanMode::Value);
             assert_eq!(code, ExitCode::Success);
-            assert_eq!(tokens, vec![Token::EOF]);
+            assert_eq!(tokens.len(), 1);
+            assert_eq!(tokens[0].token, Token::EOF);
+            assert_eq!(tokens[0].line, source.lines().count().max(1));
         }
     }
 
