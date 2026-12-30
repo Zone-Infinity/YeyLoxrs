@@ -122,7 +122,8 @@ impl Resolver {
                 // Resolve optional superclass first (if any)
                 if let Some(sup) = super_class {
                     if matches!(sup.as_ref(), Expr::Variable { name: n, .. } if n == name) {
-                        self.errors.push(ParseError::from("A class can't inherit from itself."));
+                        self.errors
+                            .push(ParseError::from("A class can't inherit from itself."));
                     }
                     self.current_class = ClassType::Subclass;
                     debug!(
@@ -193,11 +194,14 @@ impl Resolver {
             }
             Stmt::Return(expr) => {
                 if self.current_function == FunctionType::None {
-                    self.errors.push(ParseError::from("Can't return from top-level code."));
+                    self.errors
+                        .push(ParseError::from("Can't return from top-level code."));
                 }
                 if let Some(e) = expr {
                     if self.current_function == FunctionType::Initializer {
-                        self.errors.push(ParseError::from("Can't return a value from an initializer."));
+                        self.errors.push(ParseError::from(
+                            "Can't return a value from an initializer.",
+                        ));
                     }
                     self.resolve_expr(e)?;
                 }
@@ -295,20 +299,24 @@ impl Resolver {
             }
             Expr::This => match self.current_class {
                 ClassType::None => {
-                self.errors.push(ParseError::from("Can't use 'this' outside of a class."));
-                Ok(())
-            }
+                    self.errors
+                        .push(ParseError::from("Can't use 'this' outside of a class."));
+                    Ok(())
+                }
                 ClassType::Class | ClassType::Subclass => Ok(()),
             },
             Expr::Super { .. } => match self.current_class {
                 ClassType::None => {
-                self.errors.push(ParseError::from("Can't use 'super' outside of a class."));
-                Ok(())
-            }
+                    self.errors
+                        .push(ParseError::from("Can't use 'super' outside of a class."));
+                    Ok(())
+                }
                 ClassType::Class => {
-                self.errors.push(ParseError::from("Can't use 'super' in a class with no superclass."));
-                Ok(())
-            }
+                    self.errors.push(ParseError::from(
+                        "Can't use 'super' in a class with no superclass.",
+                    ));
+                    Ok(())
+                }
                 ClassType::Subclass => Ok(()),
             },
         }
