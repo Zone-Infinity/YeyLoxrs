@@ -225,7 +225,7 @@ impl Resolver {
             }
             Stmt::Return(expr) => {
                 if self.current_function == FunctionType::None {
-                    return Err(ParseError::from("Can't return from top-level statement"));
+                    return Err(ParseError::from("Can't return from top-level code."));
                 }
                 if let Some(e) = expr {
                     self.resolve_expr(e)?;
