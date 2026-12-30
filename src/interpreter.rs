@@ -250,9 +250,9 @@ impl Interpreter {
                         | LiteralValue::String(_)
                         | LiteralValue::Number(_)
                         | LiteralValue::Bool(_) => {
-                            return Err(RuntimeError::generic("Super class must be a class"))
+                            return Err(RuntimeError::generic("Superclass must be a class."))
                         }
-                        _ => return Err(RuntimeError::syntax("Super class must be a class")),
+                        _ => return Err(RuntimeError::generic("Superclass must be a class.")),
                     }
                 } else {
                     None
@@ -527,9 +527,10 @@ impl Interpreter {
                 value,
             } => {
                 let obj = self.evaluate(object)?;
-                let val = self.evaluate(value)?;
+
                 match obj {
                     LiteralValue::Instance(inst_rc) => {
+                        let val = self.evaluate(value)?;
                         inst_rc.set(property.clone(), val.clone());
                         Ok(val)
                     }

@@ -1,0 +1,9 @@
+fun side() {
+  print "side effect";
+  return 2;
+}
+
+(123).foo = side();
+
+// expect stderr: Only instances have fields.
+// expect exit: 70
