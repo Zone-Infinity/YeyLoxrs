@@ -78,22 +78,7 @@ impl Resolver {
             Stmt::Var { name, initializer } => {
                 debug!("RESOLVER: var declaration '{}'", name);
 
-                // If we're in the global (top-level) scope, allow it (do nothing).
-                // If we're in an inner/local scope, treat it as a compile-time error.
-                if let Some(scope) = self.scopes.last() {
-                    if scope.contains_key(name) {
-                        if self.scopes.len() > 1 {
-                            return Err(ParseError::from(format!(
-                                "Already a variable with this name : ({}) in this scope.",
-                                name
-                            )));
-                        } else {
-                            debug!("RESOLVER: top-level redeclare of '{}', allowing", name);
-                        }
-                    }
-                }
-
-                self.declare(name);
+                self.declare(name)?;
                 if let Some(e) = initializer {
                     debug!("RESOLVER: resolving initializer for var '{}'", name);
                     self.resolve_expr(e)?;
@@ -104,7 +89,7 @@ impl Resolver {
             }
             Stmt::Function { name, params, body } => {
                 debug!("RESOLVER: function declaration '{}'", name);
-                self.declare(name);
+                self.declare(name)?;
                 self.define(name);
 
                 self.resolve_function(params, body, FunctionType::Function)?;
@@ -122,7 +107,7 @@ impl Resolver {
                 );
 
                 // Declare + define the class name in the enclosing scope BEFORE resolving the class body or later statements, so same-scope initializers can refer to the class identifier.
-                self.declare(name);
+                self.declare(name)?;
                 self.define(name);
                 debug!(
                     "RESOLVER: class '{}' declared+defined in current scope",
@@ -236,14 +221,8 @@ impl Resolver {
             self.define("this");
         }
         for p in params {
-            if self.scopes.last().is_some_and(|s| s.contains_key(p)) {
-                return Err(ParseError::from(format!(
-                    "Already a variable with this name : ({}) in this scope.",
-                    p
-                )));
-            }
             debug!("RESOLVER: function param '{}'", p);
-            self.declare(p);
+            self.declare(p)?;
             self.define(p);
         }
         for s in body {
@@ -354,20 +333,24 @@ impl Resolver {
         debug!("RESOLVER: end_scope (depth was {})", self.scopes.len());
         self.scopes.pop();
     }
-    fn declare(&mut self, name: &str) {
+    fn declare(&mut self, name: &str) -> Result<(), ParseError> {
+        let is_local = self.scopes.len() > 1;
         if let Some(scope) = self.scopes.last_mut() {
-            if !scope.contains_key(name) {
+            if scope.contains_key(name) {
+                if is_local {
+                    return Err(ParseError::from(
+                        "Already a variable with this name in this scope.",
+                    ));
+                }
+                debug!("RESOLVER: top-level redeclare of '{}', allowing", name);
+            } else {
                 debug!("RESOLVER: declare '{}'", name);
                 scope.insert(name.to_string(), false);
-            } else {
-                debug!(
-                    "Already a variable with this name : ({}) in this scope.",
-                    name
-                );
             }
         } else {
             debug!("RESOLVER: declare '{}' (no scope present!)", name);
         }
+        Ok(())
     }
     fn define(&mut self, name: &str) {
         if let Some(scope) = self.scopes.last_mut() {
