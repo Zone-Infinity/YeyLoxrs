@@ -6,7 +6,7 @@ use crate::debug;
 use crate::debug_guard::DEBUG_MODE;
 use crate::error::RuntimeError;
 use crate::interpreter::{Environment, Interpreter};
-use crate::tokenizer::Token;
+use crate::tokenizer::LocatedToken;
 use crate::value::{CallResult, LiteralValue, LoxCallable};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -275,17 +275,17 @@ pub enum Expr {
     },
     Logical {
         left: Box<Expr>,
-        operator: Token,
+        operator: LocatedToken,
         right: Box<Expr>,
     },
     Grouping(Box<Expr>),
     Binary {
         left: Box<Expr>,
-        operator: Token,
+        operator: LocatedToken,
         right: Box<Expr>,
     },
     Unary {
-        operator: Token,
+        operator: LocatedToken,
         right: Box<Expr>,
     },
     Call {
@@ -349,7 +349,9 @@ impl fmt::Display for Expr {
                 value,
             } => write!(f, "(assign {} {})", name, value),
             Expr::Grouping(expr) => write!(f, "(group {})", expr),
-            Expr::Unary { operator, right } => write!(f, "({} {})", operator.minimal(), right),
+            Expr::Unary { operator, right } => {
+                write!(f, "({} {})", operator.token.minimal(), right)
+            }
             Expr::Binary {
                 left,
                 operator,
@@ -359,7 +361,7 @@ impl fmt::Display for Expr {
                 left,
                 operator,
                 right,
-            } => write!(f, "({} {} {})", operator.minimal(), left, right),
+            } => write!(f, "({} {} {})", operator.token.minimal(), left, right),
             Expr::Call { callee, arguments } => {
                 write!(
                     f,

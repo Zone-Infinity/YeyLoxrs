@@ -387,7 +387,7 @@ impl Interpreter {
                 right,
             } => {
                 let left_val = self.evaluate(left)?;
-                match operator {
+                match &operator.token {
                     Token::Or => {
                         if Self::is_truthy(&left_val) {
                             Ok(left_val)
@@ -413,7 +413,7 @@ impl Interpreter {
 
             Expr::Unary { operator, right } => {
                 let right_val = self.evaluate(right)?;
-                match operator {
+                match &operator.token {
                     Token::Minus => match right_val {
                         LiteralValue::Number(n) => Ok(LiteralValue::Number(-n)),
                         _ => Err(RuntimeError::generic("Operand must be a number.")),
@@ -434,7 +434,7 @@ impl Interpreter {
                 let left_val = self.evaluate(left)?;
                 let right_val = self.evaluate(right)?;
 
-                match operator {
+                match &operator.token {
                     Token::Plus => Self::add(left_val, right_val),
                     Token::Minus => Self::numeric_op(left_val, right_val, |a, b| a - b),
                     Token::Star => Self::numeric_op(left_val, right_val, |a, b| a * b),

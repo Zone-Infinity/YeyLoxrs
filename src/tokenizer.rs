@@ -77,6 +77,19 @@ pub enum Token {
     EOF,
 }
 
+/// A token together with its source line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocatedToken {
+    pub token: Token,
+    pub line: usize,
+}
+
+impl fmt::Display for LocatedToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.token, f)
+    }
+}
+
 impl Token {
     pub fn from_keyword(s: &str) -> Option<Self> {
         match s {
@@ -170,7 +183,7 @@ impl<'a> Scanner<'a> {
     }
 
     /// Main scanning entry. `mode` controls whether `TestNumber` tokens are emitted.
-    pub fn scan_tokens(&mut self, mode: ScanMode) -> (Vec<Token>, ExitCode) {
+    pub fn scan_tokens(&mut self, mode: ScanMode) -> (Vec<LocatedToken>, ExitCode) {
         let mut tokens = Vec::new();
         let mut exit_code = ExitCode::Success;
 
@@ -189,7 +202,10 @@ impl<'a> Scanner<'a> {
                 'a'..='z' | 'A'..='Z' | '_' => {
                     let ident = self.read_identifier();
                     let token = Token::from_keyword(&ident).unwrap_or(Token::Identifier(ident));
-                    tokens.push(token);
+                    tokens.push(LocatedToken {
+                        token,
+                        line: self.line,
+                    });
                 }
 
                 // numbers
@@ -198,9 +214,15 @@ impl<'a> Scanner<'a> {
                     match parsed {
                         Ok(num) => {
                             if mode == ScanMode::Lexeme {
-                                tokens.push(Token::TestNumber(lexeme, num));
+                                tokens.push(LocatedToken {
+                                    token: Token::TestNumber(lexeme, num),
+                                    line: self.line,
+                                });
                             } else {
-                                tokens.push(Token::Number(num));
+                                tokens.push(LocatedToken {
+                                    token: Token::Number(num),
+                                    line: self.line,
+                                });
                             }
                         }
                         Err(e) => {
@@ -215,7 +237,10 @@ impl<'a> Scanner<'a> {
                 '"' => {
                     self.chars.next(); // consume opening quote
                     match self.read_string() {
-                        Ok(s) => tokens.push(Token::String(s)),
+                        Ok(s) => tokens.push(LocatedToken {
+                            token: Token::String(s),
+                            line: self.line,
+                        }),
                         Err(msg) => {
                             eprintln!("[line {}] Error: {}", self.line, msg);
                             exit_code = ExitCode::SyntaxError;
@@ -225,43 +250,73 @@ impl<'a> Scanner<'a> {
 
                 // single/double char tokens
                 '(' => {
-                    tokens.push(Token::LeftParen);
+                    tokens.push(LocatedToken {
+                        token: Token::LeftParen,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 ')' => {
-                    tokens.push(Token::RightParen);
+                    tokens.push(LocatedToken {
+                        token: Token::RightParen,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 '{' => {
-                    tokens.push(Token::LeftBrace);
+                    tokens.push(LocatedToken {
+                        token: Token::LeftBrace,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 '}' => {
-                    tokens.push(Token::RightBrace);
+                    tokens.push(LocatedToken {
+                        token: Token::RightBrace,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 ',' => {
-                    tokens.push(Token::Comma);
+                    tokens.push(LocatedToken {
+                        token: Token::Comma,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 '.' => {
-                    tokens.push(Token::Dot);
+                    tokens.push(LocatedToken {
+                        token: Token::Dot,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 ';' => {
-                    tokens.push(Token::Semicolon);
+                    tokens.push(LocatedToken {
+                        token: Token::Semicolon,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 '+' => {
-                    tokens.push(Token::Plus);
+                    tokens.push(LocatedToken {
+                        token: Token::Plus,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 '-' => {
-                    tokens.push(Token::Minus);
+                    tokens.push(LocatedToken {
+                        token: Token::Minus,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
                 '*' => {
-                    tokens.push(Token::Star);
+                    tokens.push(LocatedToken {
+                        token: Token::Star,
+                        line: self.line,
+                    });
                     self.chars.next();
                 }
 
@@ -283,10 +338,16 @@ impl<'a> Scanner<'a> {
                                 exit_code = ExitCode::SyntaxError;
                             }
                         } else {
-                            tokens.push(Token::Slash);
+                            tokens.push(LocatedToken {
+                                token: Token::Slash,
+                                line: self.line,
+                            });
                         }
                     } else {
-                        tokens.push(Token::Slash);
+                        tokens.push(LocatedToken {
+                            token: Token::Slash,
+                            line: self.line,
+                        });
                     }
                 }
 
@@ -310,7 +371,10 @@ impl<'a> Scanner<'a> {
                         ('>', false) => Greater,
                         _ => unreachable!(),
                     };
-                    tokens.push(tok);
+                    tokens.push(LocatedToken {
+                        token: tok,
+                        line: self.line,
+                    });
                 }
 
                 _ => {
@@ -321,7 +385,10 @@ impl<'a> Scanner<'a> {
             }
         }
 
-        tokens.push(Token::EOF);
+        tokens.push(LocatedToken {
+            token: Token::EOF,
+            line: self.line,
+        });
         (tokens, exit_code)
     }
 
@@ -414,7 +481,7 @@ impl<'a> Scanner<'a> {
     }
 }
 
-pub fn tokenize(src: &str, mode: ScanMode) -> (Vec<Token>, ExitCode) {
+pub fn tokenize(src: &str, mode: ScanMode) -> (Vec<LocatedToken>, ExitCode) {
     let mut scanner = Scanner::new(src);
     scanner.scan_tokens(mode)
 }
@@ -475,7 +542,10 @@ mod tests {
     use super::*;
 
     fn scan(src: &str) -> (Vec<Token>, ExitCode) {
-        tokenize(src, ScanMode::Value)
+        {
+            let (tokens, code) = tokenize(src, ScanMode::Value);
+            (tokens.into_iter().map(|t| t.token).collect(), code)
+        }
     }
 
     #[test]
@@ -514,11 +584,12 @@ mod tests {
     #[test]
     fn test_mode_keeps_the_number_lexeme() {
         let (tokens, _) = tokenize("123.45", ScanMode::Lexeme);
+        let tokens: Vec<Token> = tokens.into_iter().map(|t| t.token).collect();
         assert_eq!(
             tokens,
             vec![Token::TestNumber("123.45".to_string(), 123.45), Token::EOF]
         );
-        let (tokens, _) = tokenize("123.45", ScanMode::Value);
+        let (tokens, _) = scan("123.45");
         assert_eq!(tokens, vec![Token::Number(123.45), Token::EOF]);
     }
 
@@ -593,5 +664,35 @@ mod tests {
             "IDENTIFIER x null"
         );
         assert_eq!(Token::String("s".to_string()).to_string(), "STRING \"s\" s");
+    }
+}
+
+#[cfg(test)]
+mod line_tracking_tests {
+    use super::*;
+
+    #[test]
+    fn tracks_lines_across_comments_and_blank_lines() {
+        let (tokens, code) = tokenize(
+            "var\n\n// comment\n/* block\ncomment */\nprint 42;\n",
+            ScanMode::Value,
+        );
+
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(
+            tokens.iter().map(|t| t.line).collect::<Vec<_>>(),
+            vec![1, 6, 6, 6, 7]
+        );
+    }
+
+    #[test]
+    fn multiline_string_uses_closing_line() {
+        let (tokens, code) = tokenize("\"hello\nworld\";\n", ScanMode::Value);
+
+        assert_eq!(code, ExitCode::Success);
+        assert_eq!(
+            tokens.iter().map(|t| t.line).collect::<Vec<_>>(),
+            vec![2, 2, 3]
+        );
     }
 }
