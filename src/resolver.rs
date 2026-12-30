@@ -13,10 +13,18 @@ enum FunctionType {
     Initializer,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum ClassType {
+    None,
+    Class,
+    Subclass,
+}
+
 /// Resolver: minimal implementation that records lexical distance for variable exprs.
 pub struct Resolver {
     scopes: Vec<HashMap<String, bool>>, // bool => defined?
     current_function: FunctionType,
+    current_class: ClassType,
     pub locals: HashMap<usize, usize>, // expr_id => distance
 }
 
@@ -25,6 +33,7 @@ impl Resolver {
         Self {
             scopes: Vec::new(),
             current_function: FunctionType::None,
+            current_class: ClassType::None,
             locals: HashMap::new(),
         }
     }
@@ -69,22 +78,7 @@ impl Resolver {
             Stmt::Var { name, initializer } => {
                 debug!("RESOLVER: var declaration '{}'", name);
 
-                // If we're in the global (top-level) scope, allow it (do nothing).
-                // If we're in an inner/local scope, treat it as a compile-time error.
-                if let Some(scope) = self.scopes.last() {
-                    if scope.contains_key(name) {
-                        if self.scopes.len() > 1 {
-                            return Err(ParseError::from(format!(
-                                "Already a variable with this name : ({}) in this scope.",
-                                name
-                            )));
-                        } else {
-                            debug!("RESOLVER: top-level redeclare of '{}', allowing", name);
-                        }
-                    }
-                }
-
-                self.declare(name);
+                self.declare(name)?;
                 if let Some(e) = initializer {
                     debug!("RESOLVER: resolving initializer for var '{}'", name);
                     self.resolve_expr(e)?;
@@ -95,32 +89,10 @@ impl Resolver {
             }
             Stmt::Function { name, params, body } => {
                 debug!("RESOLVER: function declaration '{}'", name);
-                self.declare(name);
+                self.declare(name)?;
                 self.define(name);
 
-                let previous_function = self.current_function;
-                self.current_function = FunctionType::Function;
-
-                self.begin_scope();
-                for p in params {
-                    if let Some(scope) = self.scopes.last() {
-                        if scope.contains_key(p) {
-                            return Err(ParseError::from(format!(
-                                "Already a variable with this name : ({}) in this scope.",
-                                p
-                            )));
-                        }
-                        debug!("RESOLVER: function param '{}'", p);
-                        self.declare(p);
-                        self.define(p);
-                    }
-                }
-                for s in body {
-                    self.resolve_stmt(s)?;
-                }
-                self.end_scope();
-
-                self.current_function = previous_function;
+                self.resolve_function(params, body, FunctionType::Function)?;
                 debug!("RESOLVER: function '{}' resolved", name);
                 Ok(())
             }
@@ -135,15 +107,22 @@ impl Resolver {
                 );
 
                 // Declare + define the class name in the enclosing scope BEFORE resolving the class body or later statements, so same-scope initializers can refer to the class identifier.
-                self.declare(name);
+                self.declare(name)?;
                 self.define(name);
                 debug!(
                     "RESOLVER: class '{}' declared+defined in current scope",
                     name
                 );
 
+                let enclosing_class = self.current_class;
+                self.current_class = ClassType::Class;
+
                 // Resolve optional superclass first (if any)
                 if let Some(sup) = super_class {
+                    if matches!(sup.as_ref(), Expr::Variable { name: n, .. } if n == name) {
+                        return Err(ParseError::from("A class can't inherit from itself."));
+                    }
+                    self.current_class = ClassType::Subclass;
                     debug!(
                         "RESOLVER: resolving superclass expression for class '{}': {:?}",
                         name, sup
@@ -170,26 +149,12 @@ impl Resolver {
                             method_name, name
                         );
 
-                        let previous_function = self.current_function;
-                        self.current_function = if method_name == "init" {
+                        let kind = if method_name == "init" {
                             FunctionType::Initializer
                         } else {
                             FunctionType::Method
                         };
-
-                        self.begin_scope();
-                        self.declare("this");
-                        self.define("this");
-                        for p in params {
-                            self.declare(p);
-                            self.define(p);
-                        }
-                        for s in body {
-                            self.resolve_stmt(s)?;
-                        }
-                        self.end_scope();
-
-                        self.current_function = previous_function;
+                        self.resolve_function(params, body, kind)?;
                     } else {
                         debug!("RESOLVER: class contains non-function item: {:?}", m);
                     }
@@ -199,6 +164,7 @@ impl Resolver {
                     self.end_scope();
                 }
 
+                self.current_class = enclosing_class;
                 debug!("RESOLVER: completed class '{}'", name);
                 Ok(())
             }
@@ -228,11 +194,44 @@ impl Resolver {
                     return Err(ParseError::from("Can't return from top-level code."));
                 }
                 if let Some(e) = expr {
+                    if self.current_function == FunctionType::Initializer {
+                        return Err(ParseError::from(
+                            "Can't return a value from an initializer.",
+                        ));
+                    }
                     self.resolve_expr(e)?;
                 }
                 Ok(())
             }
         }
+    }
+
+    /// Resolve the parameters and body of a function or method in a new scope.
+    fn resolve_function(
+        &mut self,
+        params: &[String],
+        body: &[Stmt],
+        kind: FunctionType,
+    ) -> Result<(), ParseError> {
+        let enclosing_function = self.current_function;
+        self.current_function = kind;
+
+        self.begin_scope();
+        if matches!(kind, FunctionType::Method | FunctionType::Initializer) {
+            self.define("this");
+        }
+        for p in params {
+            debug!("RESOLVER: function param '{}'", p);
+            self.declare(p)?;
+            self.define(p);
+        }
+        for s in body {
+            self.resolve_stmt(s)?;
+        }
+        self.end_scope();
+
+        self.current_function = enclosing_function;
+        Ok(())
     }
 
     fn resolve_expr(&mut self, expr: &Expr) -> Result<(), ParseError> {
@@ -294,7 +293,17 @@ impl Resolver {
                 self.resolve_expr(object)?;
                 self.resolve_expr(value)
             }
-            Expr::This | Expr::Super { .. } => Ok(()),
+            Expr::This => match self.current_class {
+                ClassType::None => Err(ParseError::from("Can't use 'this' outside of a class.")),
+                ClassType::Class | ClassType::Subclass => Ok(()),
+            },
+            Expr::Super { .. } => match self.current_class {
+                ClassType::None => Err(ParseError::from("Can't use 'super' outside of a class.")),
+                ClassType::Class => Err(ParseError::from(
+                    "Can't use 'super' in a class with no superclass.",
+                )),
+                ClassType::Subclass => Ok(()),
+            },
         }
     }
 
@@ -324,20 +333,24 @@ impl Resolver {
         debug!("RESOLVER: end_scope (depth was {})", self.scopes.len());
         self.scopes.pop();
     }
-    fn declare(&mut self, name: &str) {
+    fn declare(&mut self, name: &str) -> Result<(), ParseError> {
+        let is_local = self.scopes.len() > 1;
         if let Some(scope) = self.scopes.last_mut() {
-            if !scope.contains_key(name) {
+            if scope.contains_key(name) {
+                if is_local {
+                    return Err(ParseError::from(
+                        "Already a variable with this name in this scope.",
+                    ));
+                }
+                debug!("RESOLVER: top-level redeclare of '{}', allowing", name);
+            } else {
                 debug!("RESOLVER: declare '{}'", name);
                 scope.insert(name.to_string(), false);
-            } else {
-                debug!(
-                    "Already a variable with this name : ({}) in this scope.",
-                    name
-                );
             }
         } else {
             debug!("RESOLVER: declare '{}' (no scope present!)", name);
         }
+        Ok(())
     }
     fn define(&mut self, name: &str) {
         if let Some(scope) = self.scopes.last_mut() {

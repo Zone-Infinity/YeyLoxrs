@@ -1,0 +1,4 @@
+print "must not run";
+super.foo();
+
+// Error at 'super': Can't use 'super' outside of a class.

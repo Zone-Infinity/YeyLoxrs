@@ -1,0 +1,4 @@
+print "must not run";
+class A < A {}
+
+// Error at 'A': A class can't inherit from itself.

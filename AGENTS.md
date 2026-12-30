@@ -54,6 +54,6 @@ Run `cargo fmt`, `cargo test`, and `./scripts/test-samples.sh` before you report
 
 ## Known rough spots (check the open issues before redesigning)
 
-- `resolver.rs`: `this`/`super` aren't resolved (no expression id), and some static checks live in the parser or
-  interpreter instead of the resolver. Globals get a resolver scope, which the book doesn't do.
+- `resolver.rs`: `this`/`super` aren't resolved (no expression id). Globals get a resolver scope, which the book
+  doesn't do.
 - Tokens carry no line numbers, so errors lack `[line N]`.
