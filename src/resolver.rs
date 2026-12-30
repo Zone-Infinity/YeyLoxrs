@@ -26,6 +26,7 @@ pub struct Resolver {
     current_function: FunctionType,
     current_class: ClassType,
     pub locals: HashMap<usize, usize>, // expr_id => distance
+    pub errors: Vec<ParseError>,
 }
 
 impl Resolver {
@@ -35,6 +36,7 @@ impl Resolver {
             current_function: FunctionType::None,
             current_class: ClassType::None,
             locals: HashMap::new(),
+            errors: Vec::new(),
         }
     }
 
@@ -120,7 +122,8 @@ impl Resolver {
                 // Resolve optional superclass first (if any)
                 if let Some(sup) = super_class {
                     if matches!(sup.as_ref(), Expr::Variable { name: n, .. } if n == name) {
-                        return Err(ParseError::from("A class can't inherit from itself."));
+                        self.errors
+                            .push(ParseError::from("A class can't inherit from itself."));
                     }
                     self.current_class = ClassType::Subclass;
                     debug!(
@@ -191,11 +194,12 @@ impl Resolver {
             }
             Stmt::Return(expr) => {
                 if self.current_function == FunctionType::None {
-                    return Err(ParseError::from("Can't return from top-level code."));
+                    self.errors
+                        .push(ParseError::from("Can't return from top-level code."));
                 }
                 if let Some(e) = expr {
                     if self.current_function == FunctionType::Initializer {
-                        return Err(ParseError::from(
+                        self.errors.push(ParseError::from(
                             "Can't return a value from an initializer.",
                         ));
                     }
@@ -246,7 +250,7 @@ impl Resolver {
                     if let Some(map) = self.scopes.last() {
                         if let Some(false) = map.get(name) {
                             debug!("RESOLVER: ERROR - Can't read local variable '{}' in its own initializer.", name);
-                            return Err(ParseError::from(format!(
+                            self.errors.push(ParseError::from(format!(
                                 "Can't read local variable '{}' in its own initializer.",
                                 name
                             )));
@@ -294,14 +298,25 @@ impl Resolver {
                 self.resolve_expr(value)
             }
             Expr::This => match self.current_class {
-                ClassType::None => Err(ParseError::from("Can't use 'this' outside of a class.")),
+                ClassType::None => {
+                    self.errors
+                        .push(ParseError::from("Can't use 'this' outside of a class."));
+                    Ok(())
+                }
                 ClassType::Class | ClassType::Subclass => Ok(()),
             },
             Expr::Super { .. } => match self.current_class {
-                ClassType::None => Err(ParseError::from("Can't use 'super' outside of a class.")),
-                ClassType::Class => Err(ParseError::from(
-                    "Can't use 'super' in a class with no superclass.",
-                )),
+                ClassType::None => {
+                    self.errors
+                        .push(ParseError::from("Can't use 'super' outside of a class."));
+                    Ok(())
+                }
+                ClassType::Class => {
+                    self.errors.push(ParseError::from(
+                        "Can't use 'super' in a class with no superclass.",
+                    ));
+                    Ok(())
+                }
                 ClassType::Subclass => Ok(()),
             },
         }
@@ -338,7 +353,7 @@ impl Resolver {
         if let Some(scope) = self.scopes.last_mut() {
             if scope.contains_key(name) {
                 if is_local {
-                    return Err(ParseError::from(
+                    self.errors.push(ParseError::from(
                         "Already a variable with this name in this scope.",
                     ));
                 }

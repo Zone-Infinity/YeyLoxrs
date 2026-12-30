@@ -1,0 +1,7 @@
+print this;
+print super.foo;
+return 123;
+
+// Error at 'this': Can't use 'this' outside of a class.
+// Error at 'super': Can't use 'super' outside of a class.
+// Error at 'return': Can't return from top-level code.
