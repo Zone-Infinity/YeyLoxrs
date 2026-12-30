@@ -1,0 +1,8 @@
+fun makeCounter() { var n = 0; fun count() { n = n + 1; print n; } return count; }
+var next = makeCounter();
+{ var shadow = 41; print shadow; }
+next();
+next();
+// expect: 41
+// expect: 1
+// expect: 2

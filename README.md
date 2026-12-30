@@ -54,8 +54,12 @@ yeyloxrs <command> <file>
 | `run`      | Run a full program (scan → parse → resolve → interpret) | 8–13  |
 
 `tokenize`, `parse` and `evaluate` are debug extras: they are not part of the book's
-interpreter, but expose one pipeline stage at a time. There is no REPL yet (the book's
-`runPrompt`). See the issues.
+interpreter, but expose one pipeline stage at a time.
+
+Run `cargo run -q` or `cargo run -q -- repl` to start the interactive prompt.
+Enter a complete statement or declaration on each line, including required semicolons.
+Variables and functions persist between lines. Errors stop the current line only.
+Send EOF to exit (Ctrl+D on Unix, Ctrl+Z then Enter on Windows).
 
 ### Exit codes
 
@@ -158,7 +162,6 @@ The short version: **match the book's behaviour**, and if your change deliberate
 
 Ideas for after the book's behaviour is matched. Language extensions go behind a clear opt-in and are tracked as `enhancement` issues:
 
-- REPL (the book's `runPrompt`, maybe with `rustyline`)
 - Line/column error reporting with source snippets
 - Lists / maps, more natives (string and math)
 - Anonymous functions (one of the book's chapter 10 challenges)
