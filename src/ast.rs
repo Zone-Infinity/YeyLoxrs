@@ -128,7 +128,10 @@ impl LoxCallable for BoundMethod {
                     return Err(RuntimeError::syntax(
                         "Can't return a value from an initializer.",
                     ));
-                };
+                }
+                if self.name() == "init" {
+                    return Ok(LiteralValue::Instance(Rc::clone(&self.receiver)));
+                }
                 Ok(val)
             }
             Err(e) => Err(e),
