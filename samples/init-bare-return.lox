@@ -1,0 +1,19 @@
+class Parent {
+  init(stop) {
+    if (stop) return;
+    this.finished = true;
+  }
+}
+
+class Child < Parent {}
+
+var parent = Parent(true);
+print parent.init(true) == parent;
+print parent.init(false) == parent;
+
+var child = Child(true);
+print child.init(true) == child;
+
+// expect: true
+// expect: true
+// expect: true
