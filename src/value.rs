@@ -86,13 +86,9 @@ impl PartialEq for LiteralValue {
     fn eq(&self, other: &Self) -> bool {
         use LiteralValue::*;
         match (self, other) {
-            (Number(a), Number(b)) => {
-                if a.is_nan() || b.is_nan() {
-                    false
-                } else {
-                    a == b
-                }
-            }
+            // Match Java's Double.equals: canonical NaNs compare equal, and
+            // positive and negative zero have distinct representations.
+            (Number(a), Number(b)) => a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()),
             (String(a), String(b)) => a == b,
             (Bool(a), Bool(b)) => a == b,
             (Nil, Nil) => true,
